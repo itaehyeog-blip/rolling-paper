@@ -1,0 +1,22 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>롤링페이퍼</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#faf7f2;color:#333}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;background:#fff;border-bottom:1px solid #eee}
+header a.logo{font-weight:700;font-size:20px;text-decoration:none;color:#e0603a;cursor:pointer}
+main{max-width:900px;margin:20px auto;padding:0 16px}
+button,input,textarea{font:inherit}button{padding:8px 14px;border:0;border-radius:8px;background:#e0603a;color:#fff;cursor:pointer}
+button.sub{background:#eee;color:#333}button.del{background:#c33;padding:2px 8px;font-size:12px}
+input,textarea{width:100%;padding:9px;border:1px solid #ddd;border-radius:8px;margin:4px 0 10px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 1px 4px #0001}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.msg{padding:12px;border-radius:4px;box-shadow:2px 3px 6px #0002;white-space:pre-wrap;word-break:break-word;position:relative;min-height:70px}
+.msg small{display:block;color:#0008;margin-top:6px}.msg button{position:absolute;top:4px;right:4px}
+.t{display:flex;gap:14px;align-items:center}.t img{width:80px;height:80px;border-radius:50%;object-fit:cover;background:#ddd}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.colors span{width:24px;height:24px;border-radius:50%;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1px #aaa}
+a{color:#e0603a}.muted{color:#888;font-size:14px}
+</style></head><body>
+<header><a class="logo" href="#/">💌 롤링페이퍼</a><div id="auth"></div></header>
+<main id="app">로딩 중…</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script><script src="app.js"></script></body></html>
