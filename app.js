@@ -10,8 +10,10 @@ function renderAuth(){$('#auth').innerHTML=user?`<span class="muted">${esc(user.
  $('#lo')&&($('#lo').onclick=()=>sb.auth.signOut());$('#li')&&($('#li').onclick=()=>location.hash='#/login')}
 addEventListener('hashchange',route);
 function route(){const h=location.hash||'#/';scrollTo(0,0);
- if(h.startsWith('#/write/')){const[sl,ti]=h.slice(8).split('/');return write(decodeURIComponent(sl),ti)}
- if(h.startsWith('#/g/'))return board(decodeURIComponent(h.slice(4)));
+ let m;
+ if(m=h.match(/^#\/g\/([^/]+)\/t\/([^/]+)$/))return paper(decodeURIComponent(m[1]),m[2]);
+ if(m=h.match(/^#\/g\/([^/]+)\/admin$/))return admin(decodeURIComponent(m[1]));
+ if(m=h.match(/^#\/g\/([^/]+)$/))return board(decodeURIComponent(m[1]));
  if(h==='#/login')return login();
  if(h==='#/signup')return signup();
  return home()}
@@ -55,47 +57,58 @@ const TCOLORS=['#222222','#d62828','#f77f00','#2a9d8f','#1d6fd6','#7b3fc4','#e75
 const num=(v,d)=>Number.isFinite(+v)?+v:d;
 const msgStyle=m=>`left:${num(m.x,10)}%;top:${num(m.y,10)}%;width:${num(m.w,60)}%;font-size:${num(m.fs,5)}cqw;color:${/^#[0-9a-fA-F]{6}$/.test(m.color)?m.color:'#222'};transform:rotate(${num(m.rot,0)}deg);font-family:${FONTS[m.font]||FONTS.sans}`;
 const paperMsgs=(msgs,own,faded)=>msgs.map(m=>`<div class="pm${faded?' faded':''}" style="${msgStyle(m)}">${esc(m.content)}${own?`<button class="del x" data-dm="${m.id}" title="삭제">✕</button>`:''}</div>`).join('');
+const linkOf=slug=>location.origin+location.pathname+'#/g/'+slug;
+async function loadGroup(slug){
+ const{data,error}=await sb.rpc('get_board',{p_slug:slug});
+ if(error||!data){app.innerHTML='<div class="card">그룹을 찾을 수 없어요.</div>';return null}
+ return data;
+}
+function copyBtnHtml(){return `<button class="sub small" id="cp">🔗 링크 복사</button>`}
+function bindCopy(slug){const b=$('#cp');if(b)b.onclick=()=>{navigator.clipboard.writeText(linkOf(slug));alert('링크를 복사했어요')}}
+
+// 1) 그룹 페이지: 대상 카드 목록 (누구나)
 async function board(slug){
- const{data,error}=await sb.rpc('get_board',{p_slug:slug});
- if(error||!data){app.innerHTML='<div class="card">그룹을 찾을 수 없어요.</div>';return}
- const g=data.group,own=data.is_owner,link=location.origin+location.pathname+'#/g/'+g.slug;
- let h=`<div class="card"><h2>${esc(g.title)}</h2><p>${esc(g.description)}</p><div class="row"><input readonly value="${esc(link)}" onclick="this.select()" style="flex:1;margin:0">
- <button class="sub" id="cp">링크 복사</button></div>${own?`<p class="muted">관리자 모드 · ${g.is_public?'공개':'링크 전용'} <button class="sub" id="tg">공개 설정 전환</button></p>`:''}</div>`;
- if(own)h+=`<div class="card"><h3>대상 추가</h3><input id="tn" placeholder="이름"><textarea id="td" placeholder="설명"></textarea><input id="tp" type="file" accept="image/*"><button id="ta">추가</button></div>`;
+ const data=await loadGroup(slug);if(!data)return;
+ const g=data.group,own=data.is_owner;
+ let h=`<div class="topbar"><a href="#/">← 홈</a>${copyBtnHtml()}</div>
+ <div class="card"><h2>${esc(g.title)}</h2><p>${esc(g.description)}</p>
+ <div class="row muted">${g.is_public?'공개 그룹':'링크 전용 그룹'}${own?` · <button class="sub small" onclick="location.hash='#/g/${esc(slug)}/admin'">⚙️ 관리</button>`:''}</div></div>
+ <div class="tgrid">`;
  for(const t of data.targets){
-  h+=`<div class="card"><div class="t">${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}<div style="flex:1"><h3 style="margin:0">${esc(t.name)}</h3><div class="muted">${esc(t.description)}</div></div>
-  ${own?`<button class="del" data-dt="${t.id}">대상 삭제</button>`:''}</div><br>
-  <div class="paper">${paperMsgs(t.messages,own,false)}${t.messages.length?'':'<div class="empty">아직 아무도 쓰지 않았어요<br>첫 메시지를 남겨보세요</div>'}</div>
-  <p style="text-align:center"><button onclick="location.hash='#/write/${esc(g.slug)}/${t.id}'">✏️ 종이에 쓰기 (익명)</button></p></div>`}
+  h+=`<a class="tcard" href="#/g/${esc(slug)}/t/${t.id}">
+   ${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
+   <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span><span class="muted">메시지 ${t.messages.length}개</span></a>`;
+ }
+ h+='</div>';
+ if(!data.targets.length)h+='<p class="muted" style="text-align:center">아직 대상이 없어요.</p>';
  app.innerHTML=h;
- $('#cp').onclick=()=>{navigator.clipboard.writeText(link);alert('복사했어요')};
- if(own){
-  $('#tg').onclick=async()=>{await sb.from('groups').update({is_public:!g.is_public}).eq('id',g.id);board(slug)};
-  $('#ta').onclick=async()=>{const name=$('#tn').value.trim();if(!name)return alert('이름을 입력하세요');let photo_url=null;const f=$('#tp').files[0];
-   if(f){const p=`${user.id}/${Date.now()}-${f.name.replace(/[^\w.]/g,'_')}`;const{error}=await sb.storage.from('photos').upload(p,f);if(error)return alert(error.message);photo_url=sb.storage.from('photos').getPublicUrl(p).data.publicUrl}
-   const{error}=await sb.from('targets').insert({group_id:g.id,name,description:$('#td').value,photo_url});if(error)return alert(error.message);board(slug)};
-  document.querySelectorAll('[data-dm]').forEach(b=>b.onclick=async()=>{if(confirm('이 메시지를 삭제할까요?')){await sb.from('messages').delete().eq('id',b.dataset.dm);board(slug)}});
-  document.querySelectorAll('[data-dt]').forEach(b=>b.onclick=async()=>{if(confirm('대상과 모든 메시지를 삭제할까요?')){await sb.from('targets').delete().eq('id',b.dataset.dt);board(slug)}});
- }}
-async function write(slug,tid){
- const{data,error}=await sb.rpc('get_board',{p_slug:slug});
- const t=data?.targets?.find(x=>x.id===tid);
- if(error||!t){app.innerHTML='<div class="card">대상을 찾을 수 없어요.</div>';return}
+ bindCopy(slug);
+}
+
+// 2) 롤링페이퍼 페이지: 보기 + 쓰기 (누구나)
+async function paper(slug,tid){
+ const data=await loadGroup(slug);if(!data)return;
+ const t=data.targets.find(x=>x.id===tid);
+ if(!t){app.innerHTML='<div class="card">대상을 찾을 수 없어요.</div>';return}
+ const own=data.is_owner;
  const st={x:15,y:20,w:60,fs:5.5,rot:0,color:TCOLORS[0],font:'sans'};
- app.innerHTML=`<div class="card"><a href="#/g/${esc(slug)}">← ${esc(data.group.title)}</a><h2 style="margin:8px 0 0">${esc(t.name)}에게 쓰기</h2>
- <p class="muted">글을 입력하고, <b>✥</b>를 끌어 위치를, 오른쪽 아래 <b>■</b>를 끌어 크기를 바꾸세요. 흐리게 보이는 글은 다른 사람이 쓴 거예요. 작성자는 표시되지 않아요.</p>
- <div class="paper" id="paper">${paperMsgs(t.messages,false,true)}
+ app.innerHTML=`<div class="topbar"><a href="#/g/${esc(slug)}">← ${esc(data.group.title)}</a>${copyBtnHtml()}</div>
+ <div class="card"><h2 style="margin:0">${esc(t.name)}에게</h2><p class="muted" style="margin:4px 0 0">${esc(t.description)}</p></div>
+ <div class="paper" id="paper">${paperMsgs(t.messages,own,false)}
+  ${t.messages.length?'':'<div class="empty">아직 아무도 쓰지 않았어요<br>아래에서 첫 메시지를 남겨보세요</div>'}
   <div class="pm edit" id="eb"><span class="grip" id="gr">✥</span><div id="tx" contenteditable="true" data-ph="여기에 마음을 적어주세요"></div><span class="rz" id="rz"></span></div></div>
- <div class="ctl"><div class="row"><b>색</b>${TCOLORS.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
+ <div class="ctl"><p class="muted" style="margin:0">글을 입력하고 ✥로 위치, ■로 크기를 조정하세요. 작성자는 표시되지 않아요.</p>
+ <div class="row"><b>색</b>${TCOLORS.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
  <div class="row"><b>글씨체</b>${Object.keys(FONTS).map(k=>`<button class="sub fb" data-f="${k}" style="font-family:${FONTS[k]}">${FONT_NAMES[k]}</button>`).join('')}</div>
  <div class="row"><b>기울기</b><input type="range" id="rot" min="-20" max="20" value="0" style="width:200px;margin:0"></div>
- <div class="row"><button id="send" style="margin-left:auto">종이에 붙이기</button></div></div></div>`;
- const paper=$('#paper'),eb=$('#eb'),tx=$('#tx');
+ <div class="row"><button id="send" style="margin-left:auto">종이에 붙이기</button></div></div>`;
+ bindCopy(slug);
+ const pg=$('#paper'),eb=$('#eb'),tx=$('#tx');
  const apply=()=>{eb.style.cssText=msgStyle(st);tx.style.minHeight='1.2em';
   document.querySelectorAll('.sw').forEach(s=>s.classList.toggle('on',s.dataset.c===st.color));
   document.querySelectorAll('.fb').forEach(s=>s.classList.toggle('on',s.dataset.f===st.font))};
  apply();
- const drag=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);const r=paper.getBoundingClientRect(),s0={...st},x0=e.clientX,y0=e.clientY;
+ const drag=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);const r=pg.getBoundingClientRect(),s0={...st},x0=e.clientX,y0=e.clientY;
   const mv=ev=>{fn(s0,(ev.clientX-x0)/r.width*100,(ev.clientY-y0)/r.height*100);apply()};
   const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up)};
   el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up)});
@@ -107,10 +120,46 @@ async function write(slug,tid){
  $('#rot').oninput=e=>{st.rot=+e.target.value;apply()};
  tx.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData.getData('text/plain')||'').slice(0,500))});
  tx.addEventListener('input',()=>{if(tx.innerText.length>500)tx.innerText=tx.innerText.slice(0,500)});
- tx.focus();
  $('#send').onclick=async()=>{const content=tx.innerText.trim();if(!content)return alert('내용을 입력하세요');
   $('#send').disabled=true;
   const{error}=await sb.rpc('add_paper_message',{p_target:tid,p_content:content,p_x:st.x,p_y:st.y,p_w:st.w,p_fs:st.fs,p_rot:st.rot,p_color:st.color,p_font:st.font});
   if(error){$('#send').disabled=false;return alert(error.message)}
-  location.hash='#/g/'+slug}}
+  paper(slug,tid)};
+ document.querySelectorAll('[data-dm]').forEach(b=>b.onclick=async e=>{e.stopPropagation();if(!confirm('이 메시지를 삭제할까요?'))return;
+  await sb.from('messages').delete().eq('id',b.dataset.dm);paper(slug,tid)});
+}
+
+// 3) 관리 페이지: 관리자만
+async function admin(slug){
+ const data=await loadGroup(slug);if(!data)return;
+ if(!data.is_owner){location.hash='#/g/'+slug;return}
+ const g=data.group;
+ let h=`<div class="topbar"><a href="#/g/${esc(slug)}">← 그룹으로</a>${copyBtnHtml()}</div>
+ <div class="card"><h2 style="margin:0">관리 · ${esc(g.title)}</h2></div>
+ <div class="card"><h3>공개 설정</h3><p class="muted">${g.is_public?'공개 그룹: 목록에 노출되고 링크 없이도 찾을 수 있어요.':'링크 전용 그룹: 링크를 아는 사람만 들어올 수 있어요.'}</p>
+  <button id="tg">${g.is_public?'링크 전용으로 바꾸기':'공개로 바꾸기'}</button></div>
+ <div class="card"><h3>대상 추가</h3><input id="tn" placeholder="이름"><textarea id="td" placeholder="설명"></textarea><input id="tp" type="file" accept="image/*"><button id="ta">추가</button></div>
+ <h3>대상 관리</h3>`;
+ for(const t of data.targets){
+  h+=`<div class="card"><div class="t">${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
+  <div style="flex:1"><b>${esc(t.name)}</b><div class="muted">${esc(t.description)} · 메시지 ${t.messages.length}개</div>
+  <div class="row" style="margin-top:6px"><button class="sub small" data-edit="${t.id}">수정</button><button class="del" data-dt="${t.id}">삭제</button>
+  <a href="#/g/${esc(slug)}/t/${t.id}">종이 보기</a></div></div></div>
+  <details><summary>메시지 ${t.messages.length}개 (익명, 삭제만 가능)</summary>
+  ${t.messages.map(m=>`<div class="mrow"><span>${esc(m.content).slice(0,80)}</span><button class="del" data-dm="${m.id}">삭제</button></div>`).join('')||'<p class="muted">메시지가 없어요.</p>'}
+  </details></div>`;
+ }
+ if(!data.targets.length)h+='<p class="muted">아직 대상이 없어요.</p>';
+ app.innerHTML=h;
+ bindCopy(slug);
+ $('#tg').onclick=async()=>{const{error}=await sb.from('groups').update({is_public:!g.is_public}).eq('id',g.id);if(error)return alert(error.message);admin(slug)};
+ $('#ta').onclick=async()=>{const name=$('#tn').value.trim();if(!name)return alert('이름을 입력하세요');let photo_url=null;const f=$('#tp').files[0];
+  if(f){const p=`${user.id}/${Date.now()}-${f.name.replace(/[^\w.]/g,'_')}`;const{error}=await sb.storage.from('photos').upload(p,f);if(error)return alert(error.message);photo_url=sb.storage.from('photos').getPublicUrl(p).data.publicUrl}
+  const{error}=await sb.from('targets').insert({group_id:g.id,name,description:$('#td').value,photo_url});if(error)return alert(error.message);admin(slug)};
+ document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=async()=>{const t=data.targets.find(x=>x.id===b.dataset.edit);
+  const name=prompt('이름',t.name);if(name===null)return;const description=prompt('설명',t.description||'');if(description===null)return;
+  const{error}=await sb.from('targets').update({name:name.trim()||t.name,description}).eq('id',t.id);if(error)return alert(error.message);admin(slug)});
+ document.querySelectorAll('[data-dt]').forEach(b=>b.onclick=async()=>{if(!confirm('대상과 모든 메시지를 삭제할까요?'))return;await sb.from('targets').delete().eq('id',b.dataset.dt);admin(slug)});
+ document.querySelectorAll('[data-dm]').forEach(b=>b.onclick=async()=>{if(!confirm('이 메시지를 삭제할까요?'))return;await sb.from('messages').delete().eq('id',b.dataset.dm);admin(slug)});
+}
 init();
