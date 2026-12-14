@@ -111,7 +111,7 @@ async function board(slug){
  for(const t of data.targets){
   h+=`<a class="tcard" href="#/g/${esc(slug)}/t/${t.id}">
    ${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
-   <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span><span class="cnt">메시지 ${t.messages.length}</span></a>`;
+   <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span></a>`;
  }
  h+='</div>';
  if(!data.targets.length)h+='<p class="muted" style="text-align:center">아직 대상이 없어요.</p>';
