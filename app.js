@@ -74,8 +74,8 @@ function simplify(p,eps=0.8){const n=p.length>>1;if(n<3)return p;const keep=new 
   let md=0,mi=-1;for(let i=a+1;i<b;i++){const ex=p[2*i]-ax,ey=p[2*i+1]-ay,d=dx||dy?Math.abs(dy*ex-dx*ey)/L:Math.hypot(ex,ey);if(d>md){md=d;mi=i}}
   if(md>eps){keep[mi]=1;st.push([a,mi],[mi,b])}}
  const out=[];for(let i=0;i<n;i++)if(keep[i])out.push(p[2*i],p[2*i+1]);return out}
-// 종이 좌표계: 가로 600 x 세로 800 (종이 비율 3:4). 저장할 때는 그린 부분만 잘라서 그 자리에 붙임
-const DRAW_MAX=100*1024,PAD_W=600,PAD_H=800,BRUSH=[3,6,12,20];
+// 종이 좌표계: 가로 600 x 세로 424 (가로로 긴 A4, 297:210). 저장할 때는 그린 부분만 잘라서 그 자리에 붙임
+const DRAW_MAX=100*1024,PAD_W=600,PAD_H=424,BRUSH=[3,6,12,20];
 const linkOf=slug=>location.origin+location.pathname+'#/g/'+slug;
 async function loadGroup(slug){
  const{data,error}=await sb.rpc('get_board',{p_slug:slug});
@@ -112,7 +112,7 @@ async function paper(slug,tid){
  const own=data.is_owner;
  let drawings={};
  if(t.messages.some(m=>m.kind==='drawing')){const r=await sb.rpc('get_drawings',{p_slug:slug,p_target:tid});drawings=r.data||{}}
- const st={x:15,y:20,w:60,fs:5.5,rot:0,color:TCOLORS[0],font:'sans'};
+ const st={x:15,y:20,w:45,fs:4,rot:0,color:TCOLORS[0],font:'sans'};
  let mode='text';const pad={strokes:[]},brush={c:TCOLORS[0],s:6};
  app.innerHTML=`<div class="phead"><a class="back" href="#/g/${esc(slug)}" title="${esc(data.group.title)}" aria-label="${esc(data.group.title)}(으)로 돌아가기">←</a>
  <div class="pt"><h2>${esc(t.name)}에게</h2>${t.description?`<span class="muted">${esc(t.description)}</span>`:''}</div>${copyBtnHtml()}</div>
