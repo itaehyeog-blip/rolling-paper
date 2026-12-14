@@ -9,6 +9,8 @@ async function init(){const{data}=await sb.auth.getSession();user=data.session?.
 function renderAuth(){$('#auth').innerHTML=user?`<span class="muted">${esc(user.email)}</span> <button class="sub" id="lo">로그아웃</button>`:`<button id="li">로그인 / 가입</button>`;
  $('#lo')&&($('#lo').onclick=()=>sb.auth.signOut());$('#li')&&($('#li').onclick=()=>location.hash='#/login')}
 addEventListener('hashchange',route);
+// 그림 모드 단축키는 종이 페이지가 열려 있을 때만 paper()가 등록한 함수로 처리
+let drawKeys=null;addEventListener('keydown',e=>drawKeys&&drawKeys(e));
 function route(){const h=location.hash||'#/';scrollTo(0,0);
  let m;
  if(m=h.match(/^#\/g\/([^/]+)\/t\/([^/]+)$/))return paper(decodeURIComponent(m[1]),m[2]);
@@ -123,7 +125,7 @@ async function paper(slug,tid){
  <p class="muted" style="margin:0" id="hint">글을 입력하고 ✥로 위치, ■로 크기를 조정하세요. 작성자는 표시되지 않아요.</p>
  <div id="padwrap" hidden>
   <div class="row"><b>굵기</b>${BRUSH.map((b,i)=>`<button class="sub bb" data-b="${b}"><i style="width:${[3,6,10,15][i]}px;height:${[3,6,10,15][i]}px"></i></button>`).join('')}
-  <button class="sub small" id="undo" style="margin-left:auto">↶ 되돌리기</button><button class="sub small" id="clr">지우기</button></div>
+  <button class="sub small" id="undo" style="margin-left:auto" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button><button class="sub small" id="redo" title="다시하기 (Ctrl+Shift+Z, Ctrl+Y)">↷ 다시하기</button><button class="sub small" id="clr">지우기</button></div>
   <div class="muted" id="dsz" style="font-size:12px;margin-top:4px"></div></div>
  <div class="row"><b>색</b>${TCOLORS.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
  <div class="row" id="fontrow"><b>글씨체</b>${Object.keys(FONTS).map(k=>`<button class="sub fb" data-f="${k}" style="font-family:${FONTS[k]}">${FONT_NAMES[k]}</button>`).join('')}</div>
@@ -163,7 +165,7 @@ async function paper(slug,tid){
   return{x:x0/PAD_W*100,y:y0/PAD_H*100,w:(x1-x0)/PAD_W*100,
    d:{v:1,w:x1-x0,h:y1-y0,strokes:pad.strokes.map(s=>({c:s.c,s:s.s,p:s.p.map((v,i)=>i%2?v-y0:v-x0)}))}}};
  const padSize=()=>pad.strokes.length?JSON.stringify(crop().d).length:0;
- const refresh=()=>{padEl.innerHTML=pad.strokes.map(strokeSvg).join('');
+ const refresh=()=>{padEl.innerHTML=pad.strokes.map(strokeSvg).join('');$('#undo').disabled=!past.length;$('#redo').disabled=!future.length;$('#clr').disabled=!pad.strokes.length;
   const kb=padSize()/1024;$('#dsz').textContent=pad.strokes.length?`획 ${pad.strokes.length}개 · ${kb.toFixed(1)}KB / 100KB`:'';
   $('#dsz').style.color=kb*1024>DRAW_MAX?'#c33':''};
  let cur=null,curPath=null,pid=null;
@@ -175,10 +177,21 @@ async function paper(slug,tid){
   for(const ev of evs.length?evs:[e]){
    const[x,y]=toPad(ev),p=cur.p;if(Math.abs(x-p[p.length-2])+Math.abs(y-p[p.length-1])>=2)p.push(x,y)}
   curPath.setAttribute('d',strokePath(cur.p))});
- const endStroke=e=>{if(e.pointerId!==pid)return;pid=null;cur.p=simplify(cur.p);pad.strokes.push(cur);cur=null;refresh()};
+ const endStroke=e=>{if(e.pointerId!==pid)return;pid=null;cur.p=simplify(cur.p);commit([...pad.strokes,cur]);cur=null};
  padEl.addEventListener('pointerup',endStroke);padEl.addEventListener('pointercancel',endStroke);
- $('#undo').onclick=()=>{pad.strokes.pop();refresh()};
- $('#clr').onclick=()=>{if(pad.strokes.length&&confirm('그림을 모두 지울까요?')){pad.strokes=[];refresh()}};
+ // 되돌리기·다시하기: 획 목록의 이전 상태를 쌓아 둠 (지우기도 되돌릴 수 있음)
+ const past=[],future=[];
+ function commit(next){past.push(pad.strokes);future.length=0;pad.strokes=next;refresh()}
+ const undo=()=>{if(pid!==null||!past.length)return;future.push(pad.strokes);pad.strokes=past.pop();refresh()};
+ const redo=()=>{if(pid!==null||!future.length)return;past.push(pad.strokes);pad.strokes=future.pop();refresh()};
+ $('#undo').onclick=undo;$('#redo').onclick=redo;
+ $('#clr').onclick=()=>{if(pad.strokes.length)commit([])};
+ drawKeys=e=>{if(mode!=='draw'||!document.body.contains(padEl))return;
+  const t=e.target;if(t.closest&&t.closest('input,textarea,select,[contenteditable]'))return;
+  if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=e.key.toLowerCase();
+  if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}
+  else if((k==='z'&&e.shiftKey)||(k==='y'&&!e.shiftKey)){e.preventDefault();redo()}};
+ refresh();
  $('#rot').oninput=e=>{st.rot=+e.target.value;apply()};
  tx.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData.getData('text/plain')||'').slice(0,500))});
  tx.addEventListener('input',()=>{if(tx.innerText.length>500)tx.innerText=tx.innerText.slice(0,500)});
