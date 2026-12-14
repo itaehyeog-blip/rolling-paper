@@ -44,11 +44,10 @@ async function home(){
  if(user){const{data}=await sb.from('groups').select('*').eq('owner_id',user.id).order('created_at',{ascending:false});
   h+=`<div class="card"><h2>새 롤링페이퍼 그룹</h2><input id="gt" placeholder="그룹 이름 (예: 3반 졸업 롤링페이퍼)"><textarea id="gd" placeholder="설명"></textarea>
   <label><input type="checkbox" id="gp" style="width:auto"> 공개 그룹 (목록에 노출, 끄면 링크를 아는 사람만 접근)</label><br><br><button id="gc">만들기</button></div>
-  <h2>내 그룹</h2>`+(data?.map(g=>`<div class="card"><a href="#/g/${g.slug}"><b>${esc(g.title)}</b></a> <span class="muted">${g.is_public?'공개':'링크 전용'}</span></div>`).join('')||'')
-  +(data?.length?'':'<p class="muted">아직 없어요.</p>');
- }else h+=`<div class="card"><h2>친구·동료에게 마음을 모아요</h2><p>로그인하면 그룹을 만들 수 있어요. 메시지 작성은 로그인 없이 가능해요.</p><button onclick="location.hash='#/login'">시작하기</button></div>`;
+  <h2>내 그룹</h2>`+(data?.length?`<div class="glist">${data.map(g=>`<a class="card" href="#/g/${g.slug}"><b>${esc(g.title)}</b><div class="muted">${g.is_public?'공개':'링크 전용'}</div></a>`).join('')}</div>`:'<p class="muted">아직 없어요.</p>');
+ }else h+=`<div class="card hero"><h2>친구·동료에게 마음을 모아요</h2><p>로그인하면 그룹을 만들 수 있어요. 메시지 작성은 로그인 없이 가능해요.</p><button onclick="location.hash='#/login'">시작하기</button></div>`;
  const{data:pub}=await sb.from('groups').select('title,slug,description').eq('is_public',true).order('created_at',{ascending:false}).limit(30);
- h+=`<h2>공개 그룹</h2>`+(pub?.map(g=>`<div class="card"><a href="#/g/${g.slug}"><b>${esc(g.title)}</b></a><div class="muted">${esc(g.description)}</div></div>`).join('')||'<p class="muted">없음</p>');
+ h+=`<h2>공개 그룹</h2>`+(pub?.length?`<div class="glist">${pub.map(g=>`<a class="card" href="#/g/${g.slug}"><b>${esc(g.title)}</b><div class="muted">${esc(g.description)}</div></a>`).join('')}</div>`:'<p class="muted">없음</p>');
  app.innerHTML=h;
  $('#gc')&&($('#gc').onclick=async()=>{const title=$('#gt').value.trim();if(!title)return alert('이름을 입력하세요');
   const{data,error}=await sb.from('groups').insert({title,description:$('#gd').value,is_public:$('#gp').checked}).select().single();
@@ -75,8 +74,8 @@ function simplify(p,eps=0.8){const n=p.length>>1;if(n<3)return p;const keep=new 
   let md=0,mi=-1;for(let i=a+1;i<b;i++){const ex=p[2*i]-ax,ey=p[2*i+1]-ay,d=dx||dy?Math.abs(dy*ex-dx*ey)/L:Math.hypot(ex,ey);if(d>md){md=d;mi=i}}
   if(md>eps){keep[mi]=1;st.push([a,mi],[mi,b])}}
  const out=[];for(let i=0;i<n;i++)if(keep[i])out.push(p[2*i],p[2*i+1]);return out}
-// 종이 좌표계: 가로 600 x 세로 800 (종이 비율 3:4). 저장할 때는 그린 부분만 잘라서 그 자리에 붙임
-const DRAW_MAX=100*1024,PAD_W=600,PAD_H=800,BRUSH=[3,6,12,20];
+// 종이 좌표계: 가로 600 x 세로 424 (가로로 긴 A4, 297:210). 저장할 때는 그린 부분만 잘라서 그 자리에 붙임
+const DRAW_MAX=100*1024,PAD_W=600,PAD_H=424,BRUSH=[3,6,12,20];
 const linkOf=slug=>location.origin+location.pathname+'#/g/'+slug;
 async function loadGroup(slug){
  const{data,error}=await sb.rpc('get_board',{p_slug:slug});
@@ -97,7 +96,7 @@ async function board(slug){
  for(const t of data.targets){
   h+=`<a class="tcard" href="#/g/${esc(slug)}/t/${t.id}">
    ${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
-   <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span><span class="muted">메시지 ${t.messages.length}개</span></a>`;
+   <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span><span class="cnt">💌 ${t.messages.length}</span></a>`;
  }
  h+='</div>';
  if(!data.targets.length)h+='<p class="muted" style="text-align:center">아직 대상이 없어요.</p>';
@@ -113,24 +112,25 @@ async function paper(slug,tid){
  const own=data.is_owner;
  let drawings={};
  if(t.messages.some(m=>m.kind==='drawing')){const r=await sb.rpc('get_drawings',{p_slug:slug,p_target:tid});drawings=r.data||{}}
- const st={x:15,y:20,w:60,fs:5.5,rot:0,color:TCOLORS[0],font:'sans'};
+ const st={x:15,y:20,w:45,fs:4,rot:0,color:TCOLORS[0],font:'sans'};
  let mode='text';const pad={strokes:[]},brush={c:TCOLORS[0],s:6};
- app.innerHTML=`<div class="topbar"><a href="#/g/${esc(slug)}">← ${esc(data.group.title)}</a>${copyBtnHtml()}</div>
- <div class="card"><h2 style="margin:0">${esc(t.name)}에게</h2><p class="muted" style="margin:4px 0 0">${esc(t.description)}</p></div>
- <div class="paper" id="paper">${paperMsgs(t.messages,own,false,drawings)}
-  ${t.messages.length?'':'<div class="empty">아직 아무도 쓰지 않았어요<br>아래에서 첫 메시지를 남겨보세요</div>'}
+ app.innerHTML=`<div class="phead"><a class="back" href="#/g/${esc(slug)}" title="${esc(data.group.title)}" aria-label="${esc(data.group.title)}(으)로 돌아가기">←</a>
+ <div class="pt"><h2>${esc(t.name)}에게</h2>${t.description?`<span class="muted">${esc(t.description)}</span>`:''}</div>${copyBtnHtml()}</div>
+ <div class="pwrap"><div class="paper" id="paper">${paperMsgs(t.messages,own,false,drawings)}
+  ${t.messages.length?'':'<div class="empty">아직 아무도 쓰지 않았어요<br>첫 메시지를 남겨보세요</div>'}
   <div class="pm edit" id="eb"><span class="grip" id="gr">✥</span><div id="tx" contenteditable="true" data-ph="여기에 마음을 적어주세요"></div><span class="rz" id="rz"></span></div>
   <svg id="pad" class="padov" viewBox="0 0 ${PAD_W} ${PAD_H}" fill="none" stroke-linecap="round" stroke-linejoin="round" hidden></svg></div>
- <div class="ctl"><div class="row tabs"><button class="sub fb on" data-mode="text">✏️ 글 쓰기</button><button class="sub fb" data-mode="draw">🎨 그림 그리기</button></div>
- <p class="muted" style="margin:0" id="hint">글을 입력하고 ✥로 위치, ■로 크기를 조정하세요. 작성자는 표시되지 않아요.</p>
+ <div class="ctl">
+ <p class="muted hint" id="hint">글을 입력하고 ✥로 위치, ●로 크기를 조정하세요. 작성자는 표시되지 않아요.</p>
+ <div class="row top"><div class="seg tabs"><button class="sub fb on" data-mode="text">✏️ 글</button><button class="sub fb" data-mode="draw">🎨 그림</button></div><button id="send">종이에 붙이기</button></div>
+ <div class="row"><b>색</b>${TCOLORS.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
+ <div class="row" id="fontrow"><b>글씨체</b>${Object.keys(FONTS).map(k=>`<button class="sub fb" data-f="${k}" style="font-family:${FONTS[k]}">${FONT_NAMES[k]}</button>`).join('')}
+  <span class="rotw" id="rotrow"><b>기울기</b><input type="range" id="rot" min="-20" max="20" value="0"></span></div>
  <div id="padwrap" hidden>
   <div class="row"><b>굵기</b>${BRUSH.map((b,i)=>`<button class="sub bb" data-b="${b}"><i style="width:${[3,6,10,15][i]}px;height:${[3,6,10,15][i]}px"></i></button>`).join('')}
-  <button class="sub small" id="undo" style="margin-left:auto" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button><button class="sub small" id="redo" title="다시하기 (Ctrl+Shift+Z, Ctrl+Y)">↷ 다시하기</button><button class="sub small" id="clr">지우기</button></div>
-  <div class="muted" id="dsz" style="font-size:12px;margin-top:4px"></div></div>
- <div class="row"><b>색</b>${TCOLORS.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
- <div class="row" id="fontrow"><b>글씨체</b>${Object.keys(FONTS).map(k=>`<button class="sub fb" data-f="${k}" style="font-family:${FONTS[k]}">${FONT_NAMES[k]}</button>`).join('')}</div>
- <div class="row" id="rotrow"><b>기울기</b><input type="range" id="rot" min="-20" max="20" value="0" style="width:200px;margin:0"></div>
- <div class="row"><button id="send" style="margin-left:auto">종이에 붙이기</button></div></div>`;
+  <button class="sub ib" id="undo" style="margin-left:auto" title="되돌리기 (Ctrl+Z)">↶</button><button class="sub ib" id="redo" title="다시하기 (Ctrl+Shift+Z, Ctrl+Y)">↷</button><button class="sub ib" id="clr">지우기</button></div>
+  <div id="dsz"></div></div>
+ </div></div>`;
  bindCopy(slug);
  const pg=$('#paper'),eb=$('#eb'),tx=$('#tx'),padEl=$('#pad');
  const apply=()=>{eb.style.cssText=msgStyle(st);tx.style.minHeight='1.2em';
@@ -153,7 +153,7 @@ async function paper(slug,tid){
  // 글 / 그림 전환
  const setMode=m=>{mode=m;const d=m==='draw';eb.hidden=d;padEl.toggleAttribute('hidden',!d);pg.classList.toggle('drawing',d);
   $('#padwrap').hidden=!d;$('#fontrow').hidden=d;$('#rotrow').hidden=d;
-  $('#hint').textContent=d?'종이 위에 바로 그리세요. 그리는 동안 종이는 스크롤되지 않으니 종이 밖을 밀어 움직이세요. 작성자는 표시되지 않아요.':'글을 입력하고 ✥로 위치, ■로 크기를 조정하세요. 작성자는 표시되지 않아요.';apply()};
+  $('#hint').textContent=d?'종이 위에 바로 그리세요. 작성자는 표시되지 않아요.':'글을 입력하고 ✥로 위치, ●로 크기를 조정하세요. 작성자는 표시되지 않아요.';apply()};
  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
  // 종이 위에 바로 그리기: 손가락·펜·마우스 모두 pointer 이벤트로 처리
  // 저장할 그림 = 그린 부분을 감싸는 상자만큼 잘라낸 것. 상자의 위치·크기가 메시지의 x,y,w가 됨
