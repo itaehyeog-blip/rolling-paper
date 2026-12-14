@@ -6,7 +6,7 @@ let user=null;
 async function init(){const{data}=await sb.auth.getSession();user=data.session?.user||null;
  sb.auth.onAuthStateChange((_,s)=>{const u=s?.user||null;if((u?.id)!==(user?.id)){user=u;renderAuth();route()}});
  renderAuth();route()}
-function renderAuth(){$('#auth').innerHTML=user?`<span class="muted">${esc(user.email)}</span> <button class="sub" id="lo">로그아웃</button>`:`<button id="li">로그인 / 가입</button>`;
+function renderAuth(){$('#auth').innerHTML=user?`<a class="nav" href="#/my">내 롤링페이퍼</a><button class="sub small" id="lo" title="${esc(user.email)}">로그아웃</button>`:`<button id="li">로그인 / 가입</button>`;
  $('#lo')&&($('#lo').onclick=()=>sb.auth.signOut());$('#li')&&($('#li').onclick=()=>location.hash='#/login')}
 addEventListener('hashchange',route);
 // 그림 모드 단축키는 종이 페이지가 열려 있을 때만 paper()가 등록한 함수로 처리
@@ -17,6 +17,7 @@ function route(){const h=location.hash||'#/';scrollTo(0,0);
  if(m=h.match(/^#\/g\/([^/]+)\/admin$/))return admin(decodeURIComponent(m[1]));
  if(m=h.match(/^#\/g\/([^/]+)$/))return board(decodeURIComponent(m[1]));
  if(h==='#/login')return login();
+ if(h==='#/my')return myGroups();
  if(h==='#/signup')return signup();
  return home()}
 const AUTH_ERR={'Invalid login credentials':'이메일 또는 비밀번호가 올바르지 않아요.','Email not confirmed':'이메일 인증이 아직 완료되지 않았어요. 받은 메일의 인증 링크를 눌러주세요.','User already registered':'이미 가입된 이메일이에요. 로그인해 주세요.'};
@@ -39,19 +40,33 @@ function signup(){if(user)return location.hash='#/';
   if(error)return m.textContent=authMsg(error);
   if(data.user&&data.user.identities&&data.user.identities.length===0)return m.textContent=AUTH_ERR['User already registered'];
   app.innerHTML=`<div class="card"><h2>인증 메일을 보냈어요</h2><p><b>${esc(email)}</b> 으로 보낸 메일의 인증 링크를 눌러주세요.</p><p class="muted">인증을 마친 뒤 로그인 페이지에서 로그인하면 됩니다.</p><button onclick="location.hash='#/login'">로그인 페이지로</button></div>`}}
+const groupCards=(list,sub)=>`<div class="glist">${list.map(g=>`<a class="card" href="#/g/${esc(g.slug)}"><b>${esc(g.title)}</b><div class="muted desc">${esc(sub(g))}</div></a>`).join('')}</div>`;
+// 메인: 공개 그룹 목록이 중심. 그룹 만들기는 팝업(openCreate), 내 그룹은 #/my
 async function home(){
- let h='';
- if(user){const{data}=await sb.from('groups').select('*').eq('owner_id',user.id).order('created_at',{ascending:false});
-  h+=`<div class="card"><h2>새 롤링페이퍼 그룹</h2><input id="gt" placeholder="그룹 이름 (예: 3반 졸업 롤링페이퍼)"><textarea id="gd" placeholder="설명"></textarea>
-  <label><input type="checkbox" id="gp" style="width:auto"> 공개 그룹 (목록에 노출, 끄면 링크를 아는 사람만 접근)</label><br><br><button id="gc">만들기</button></div>
-  <h2>내 그룹</h2>`+(data?.length?`<div class="glist">${data.map(g=>`<a class="card" href="#/g/${g.slug}"><b>${esc(g.title)}</b><div class="muted">${g.is_public?'공개':'링크 전용'}</div></a>`).join('')}</div>`:'<p class="muted">아직 없어요.</p>');
- }else h+=`<div class="card hero"><h2>친구·동료에게 마음을 모아요</h2><p>로그인하면 그룹을 만들 수 있어요. 메시지 작성은 로그인 없이 가능해요.</p><button onclick="location.hash='#/login'">시작하기</button></div>`;
  const{data:pub}=await sb.from('groups').select('title,slug,description').eq('is_public',true).order('created_at',{ascending:false}).limit(30);
- h+=`<h2>공개 그룹</h2>`+(pub?.length?`<div class="glist">${pub.map(g=>`<a class="card" href="#/g/${g.slug}"><b>${esc(g.title)}</b><div class="muted">${esc(g.description)}</div></a>`).join('')}</div>`:'<p class="muted">없음</p>');
- app.innerHTML=h;
- $('#gc')&&($('#gc').onclick=async()=>{const title=$('#gt').value.trim();if(!title)return alert('이름을 입력하세요');
+ app.innerHTML=`<section class="hero"><h1>마음을 모아 전해요</h1><p class="muted">친구·동료에게 익명으로 롤링페이퍼를 남겨 보세요. 메시지는 로그인 없이 쓸 수 있어요.</p>
+ <button id="mk">＋ 새 롤링페이퍼 만들기</button></section>
+ <h2>공개 롤링페이퍼</h2>`+(pub?.length?groupCards(pub,g=>g.description||''):'<p class="muted">아직 공개된 롤링페이퍼가 없어요.</p>');
+ $('#mk').onclick=openCreate}
+async function myGroups(){if(!user)return location.hash='#/login';
+ const{data}=await sb.from('groups').select('*').eq('owner_id',user.id).order('created_at',{ascending:false});
+ app.innerHTML=`<div class="topbar"><h2 style="margin:0">내 롤링페이퍼</h2><button id="mk">＋ 새로 만들기</button></div>`
+  +(data?.length?groupCards(data,g=>g.is_public?'공개':'링크 전용'):'<p class="muted">아직 만든 롤링페이퍼가 없어요.</p>');
+ $('#mk').onclick=openCreate}
+// 새 그룹 만들기 팝업. 로그인 안 했으면 로그인 페이지로
+function openCreate(){if(!user)return location.hash='#/login';
+ let d=$('#cdlg');if(d)d.remove();
+ document.body.insertAdjacentHTML('beforeend',`<dialog id="cdlg"><form method="dialog"><h3>새 롤링페이퍼 만들기</h3>
+  <input id="gt" placeholder="그룹 이름 (예: 3반 졸업 롤링페이퍼)" maxlength="100"><textarea id="gd" placeholder="설명 (선택)"></textarea>
+  <label class="chk"><input type="checkbox" id="gp"> 공개 (메인에 보여요. 끄면 링크를 아는 사람만 들어올 수 있어요)</label>
+  <p id="gm" class="muted"></p><div class="row end"><button class="sub" value="cancel" formnovalidate>취소</button><button id="gc" type="button">만들기</button></div></form></dialog>`);
+ d=$('#cdlg');d.addEventListener('close',()=>d.remove());d.addEventListener('click',e=>{if(e.target===d)d.close()});
+ d.showModal();$('#gt').focus();
+ $('#gc').onclick=async()=>{const title=$('#gt').value.trim();if(!title){$('#gm').textContent='이름을 입력하세요';return $('#gt').focus()}
+  $('#gc').disabled=true;
   const{data,error}=await sb.from('groups').insert({title,description:$('#gd').value,is_public:$('#gp').checked}).select().single();
-  if(error)return alert(error.message);location.hash='#/g/'+data.slug})}
+  $('#gc').disabled=false;
+  if(error)return $('#gm').textContent=error.message;d.close();location.hash='#/g/'+data.slug}}
 const FONTS={sans:"system-ui,sans-serif",pen:"'Nanum Pen Script',cursive",gaegu:"'Gaegu',cursive"};
 const FONT_NAMES={sans:'기본',pen:'손글씨',gaegu:'귀여운'};
 const TCOLORS=['#222222','#d62828','#f77f00','#2a9d8f','#1d6fd6','#7b3fc4','#e75480','#8a5a2b'];
