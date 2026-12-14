@@ -168,14 +168,16 @@ async function admin(slug){
 }
 // 사진 제한 (migrate3.sql의 버킷 설정과 같게 유지)
 const PHOTO_TYPES=['image/jpeg','image/png','image/webp','image/gif'],PHOTO_MAX=5*1024*1024;
-// 휴대폰 사진처럼 큰 사진은 긴 변 1280px JPEG로 줄여서 올림 (GIF는 움직임이 사라지지 않게 그대로)
+// 휴대폰 사진처럼 큰 사진은 긴 변 1280px WEBP로 줄여서 올림 (WEBP로 못 만드는 브라우저는 JPEG) (GIF는 움직임이 사라지지 않게 그대로)
 async function shrinkPhoto(f,max=1280){if(f.type==='image/gif')return f;
  try{const bmp=await createImageBitmap(f);const r=Math.min(1,max/Math.max(bmp.width,bmp.height));
   if(r===1&&f.size<=1024*1024)return f;
   const c=document.createElement('canvas');c.width=Math.round(bmp.width*r);c.height=Math.round(bmp.height*r);
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);
-  const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.85));if(!blob)return f;
-  return new File([blob],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'})}catch(e){return f}}
+  const enc=t=>new Promise(ok=>c.toBlob(ok,t,0.85));
+  let blob=await enc('image/webp');if(!blob||blob.type!=='image/webp')blob=await enc('image/jpeg');if(!blob)return f;
+  const ext=blob.type==='image/webp'?'.webp':'.jpg';
+  return new File([blob],f.name.replace(/\.\w+$/,'')+ext,{type:blob.type})}catch(e){return f}}
 // 공개 URL에서 버킷 안 경로를 꺼냄 (.../object/public/photos/<경로>)
 function photoPath(url){if(!url)return null;const k='/object/public/photos/',i=url.indexOf(k);return i<0?null:decodeURIComponent(url.slice(i+k.length).split('?')[0])}
 init();

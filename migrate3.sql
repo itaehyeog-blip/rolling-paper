@@ -18,7 +18,7 @@ alter table message_rate enable row level security;
 -- 한도: 한 반(40명 안팎)이 한 시간 안에 서로의 종이에 여러 번 써도 걸리지 않고,
 -- 스크립트로 쏟아붓는 공격만 막는 정도로 잡았어요. 필요하면 숫자만 바꿔 다시 실행하세요.
 --   같은 IP: 1분 10개, 1시간 100개
---   한 대상에 전체: 1시간 200개, 누적 500개 (종이가 꽉 차서 겹치는 것도 막음)
+--   한 대상에 전체: 1시간 300개, 누적 5000개 (전체 공개로 여러 곳에서 받아도 넉넉하게, 무한정 쌓이는 것만 막음)
 create or replace function add_paper_message(p_target uuid, p_content text, p_x real, p_y real, p_w real, p_fs real, p_rot real, p_color text, p_font text) returns void
 language plpgsql security definer set search_path=public as $$
 declare
@@ -47,10 +47,10 @@ begin
   if (select count(*) from message_rate where ip_hash=v_hash) >= 100 then
     raise exception '한 시간에 쓸 수 있는 메시지 수를 넘었어요. 나중에 다시 시도해 주세요.';
   end if;
-  if (select count(*) from message_rate where target_id=p_target) >= 200 then
+  if (select count(*) from message_rate where target_id=p_target) >= 300 then
     raise exception '지금 이 종이에 메시지가 너무 많이 들어오고 있어요. 잠시 후 다시 시도해 주세요.';
   end if;
-  if (select count(*) from messages where target_id=p_target) >= 500 then
+  if (select count(*) from messages where target_id=p_target) >= 5000 then
     raise exception '이 종이는 가득 찼어요.';
   end if;
 
