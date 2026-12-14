@@ -97,7 +97,7 @@ async function loadGroup(slug){
  if(error||!data){app.innerHTML='<div class="card">그룹을 찾을 수 없어요.</div>';return null}
  return data;
 }
-function copyBtnHtml(){return `<button class="sub small" id="cp">🔗 링크 복사</button>`}
+function copyBtnHtml(){return `<button class="sub small" id="cp">링크 복사</button>`}
 function bindCopy(slug){const b=$('#cp');if(b)b.onclick=()=>{navigator.clipboard.writeText(linkOf(slug));alert('링크를 복사했어요')}}
 
 // 1) 그룹 페이지: 대상 카드 목록 (누구나)
@@ -106,12 +106,12 @@ async function board(slug){
  const g=data.group,own=data.is_owner;
  let h=`<div class="topbar"><a href="#/">← 홈</a>${copyBtnHtml()}</div>
  <div class="card"><h2>${esc(g.title)}</h2><p>${esc(g.description)}</p>
- <div class="row muted">${g.is_public?'공개 그룹':'링크 전용 그룹'}${own?` · <button class="sub small" onclick="location.hash='#/g/${esc(slug)}/admin'">⚙️ 관리</button>`:''}</div></div>
+ <div class="row muted">${g.is_public?'공개 그룹':'링크 전용 그룹'}${own?` · <button class="sub small" onclick="location.hash='#/g/${esc(slug)}/admin'">관리</button>`:''}</div></div>
  <div class="tgrid">`;
  for(const t of data.targets){
   h+=`<a class="tcard" href="#/g/${esc(slug)}/t/${t.id}">
    ${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
-   <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span><span class="cnt">💌 ${t.messages.length}</span></a>`;
+   <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span><span class="cnt">메시지 ${t.messages.length}</span></a>`;
  }
  h+='</div>';
  if(!data.targets.length)h+='<p class="muted" style="text-align:center">아직 대상이 없어요.</p>';
@@ -137,7 +137,7 @@ async function paper(slug,tid){
   <svg id="pad" class="padov" viewBox="0 0 ${PAD_W} ${PAD_H}" fill="none" stroke-linecap="round" stroke-linejoin="round" hidden></svg></div>
  <div class="ctl">
  <p class="muted hint" id="hint">글을 입력하고 ✥로 위치, ●로 크기를 조정하세요. 작성자는 표시되지 않아요.</p>
- <div class="row top"><div class="seg tabs"><button class="sub fb on" data-mode="text">✏️ 글</button><button class="sub fb" data-mode="draw">🎨 그림</button></div><button id="send">종이에 붙이기</button></div>
+ <div class="row top"><div class="seg tabs"><button class="sub fb on" data-mode="text">글</button><button class="sub fb" data-mode="draw">그림</button></div><button id="send">종이에 붙이기</button></div>
  <div class="row"><b>색</b>${TCOLORS.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
  <div class="row" id="fontrow"><b>글씨체</b>${Object.keys(FONTS).map(k=>`<button class="sub fb" data-f="${k}" style="font-family:${FONTS[k]}">${FONT_NAMES[k]}</button>`).join('')}
   <span class="rotw" id="rotrow"><b>기울기</b><input type="range" id="rot" min="-20" max="20" value="0"></span></div>
@@ -241,7 +241,7 @@ async function admin(slug){
   <div class="row" style="margin-top:6px"><button class="sub small" data-edit="${t.id}">수정</button><button class="del" data-dt="${t.id}">삭제</button>
   <a href="#/g/${esc(slug)}/t/${t.id}">종이 보기</a></div></div></div>
   <details><summary>메시지 ${t.messages.length}개 (익명, 삭제만 가능)</summary>
-  ${t.messages.map(m=>`<div class="mrow"><span>${m.kind==='drawing'?'🎨 그림':esc(m.content).slice(0,80)}</span><button class="del" data-dm="${m.id}">삭제</button></div>`).join('')||'<p class="muted">메시지가 없어요.</p>'}
+  ${t.messages.map(m=>`<div class="mrow"><span>${m.kind==='drawing'?'(그림)':esc(m.content).slice(0,80)}</span><button class="del" data-dm="${m.id}">삭제</button></div>`).join('')||'<p class="muted">메시지가 없어요.</p>'}
   </details></div>`;
  }
  if(!data.targets.length)h+='<p class="muted">아직 대상이 없어요.</p>';
