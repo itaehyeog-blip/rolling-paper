@@ -138,7 +138,7 @@ async function admin(slug){
  <div class="card"><h2 style="margin:0">관리 · ${esc(g.title)}</h2></div>
  <div class="card"><h3>공개 설정</h3><p class="muted">${g.is_public?'공개 그룹: 목록에 노출되고 링크 없이도 찾을 수 있어요.':'링크 전용 그룹: 링크를 아는 사람만 들어올 수 있어요.'}</p>
   <button id="tg">${g.is_public?'링크 전용으로 바꾸기':'공개로 바꾸기'}</button></div>
- <div class="card"><h3>대상 추가</h3><input id="tn" placeholder="이름"><textarea id="td" placeholder="설명"></textarea><input id="tp" type="file" accept="image/*"><button id="ta">추가</button></div>
+ <div class="card"><h3>대상 추가</h3><input id="tn" placeholder="이름"><textarea id="td" placeholder="설명"></textarea><input id="tp" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><button id="ta">추가</button></div>
  <h3>대상 관리</h3>`;
  for(const t of data.targets){
   h+=`<div class="card"><div class="t">${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
@@ -154,12 +154,19 @@ async function admin(slug){
  bindCopy(slug);
  $('#tg').onclick=async()=>{const{error}=await sb.from('groups').update({is_public:!g.is_public}).eq('id',g.id);if(error)return alert(error.message);admin(slug)};
  $('#ta').onclick=async()=>{const name=$('#tn').value.trim();if(!name)return alert('이름을 입력하세요');let photo_url=null;const f=$('#tp').files[0];
-  if(f){const p=`${user.id}/${Date.now()}-${f.name.replace(/[^\w.]/g,'_')}`;const{error}=await sb.storage.from('photos').upload(p,f);if(error)return alert(error.message);photo_url=sb.storage.from('photos').getPublicUrl(p).data.publicUrl}
+  if(f){if(!PHOTO_TYPES.includes(f.type))return alert('JPG, PNG, WEBP, GIF 사진만 올릴 수 있어요');if(f.size>PHOTO_MAX)return alert('사진은 5MB 이하만 올릴 수 있어요');
+   const p=`${user.id}/${Date.now()}-${f.name.replace(/[^\w.]/g,'_')}`;const{error}=await sb.storage.from('photos').upload(p,f);if(error)return alert(error.message);photo_url=sb.storage.from('photos').getPublicUrl(p).data.publicUrl}
   const{error}=await sb.from('targets').insert({group_id:g.id,name,description:$('#td').value,photo_url});if(error)return alert(error.message);admin(slug)};
  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=async()=>{const t=data.targets.find(x=>x.id===b.dataset.edit);
   const name=prompt('이름',t.name);if(name===null)return;const description=prompt('설명',t.description||'');if(description===null)return;
   const{error}=await sb.from('targets').update({name:name.trim()||t.name,description}).eq('id',t.id);if(error)return alert(error.message);admin(slug)});
- document.querySelectorAll('[data-dt]').forEach(b=>b.onclick=async()=>{if(!confirm('대상과 모든 메시지를 삭제할까요?'))return;await sb.from('targets').delete().eq('id',b.dataset.dt);admin(slug)});
+ document.querySelectorAll('[data-dt]').forEach(b=>b.onclick=async()=>{if(!confirm('대상과 모든 메시지를 삭제할까요?'))return;
+  const t=data.targets.find(x=>x.id===b.dataset.dt);const{error}=await sb.from('targets').delete().eq('id',b.dataset.dt);if(error)return alert(error.message);
+  const path=photoPath(t&&t.photo_url);if(path)await sb.storage.from('photos').remove([path]);admin(slug)});
  document.querySelectorAll('[data-dm]').forEach(b=>b.onclick=async()=>{if(!confirm('이 메시지를 삭제할까요?'))return;await sb.from('messages').delete().eq('id',b.dataset.dm);admin(slug)});
 }
+// 사진 제한 (migrate3.sql의 버킷 설정과 같게 유지)
+const PHOTO_TYPES=['image/jpeg','image/png','image/webp','image/gif'],PHOTO_MAX=5*1024*1024;
+// 공개 URL에서 버킷 안 경로를 꺼냄 (.../object/public/photos/<경로>)
+function photoPath(url){if(!url)return null;const k='/object/public/photos/',i=url.indexOf(k);return i<0?null:decodeURIComponent(url.slice(i+k.length).split('?')[0])}
 init();
