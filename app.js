@@ -73,7 +73,8 @@ function simplify(p,eps=0.8){const n=p.length>>1;if(n<3)return p;const keep=new 
   let md=0,mi=-1;for(let i=a+1;i<b;i++){const ex=p[2*i]-ax,ey=p[2*i+1]-ay,d=dx||dy?Math.abs(dy*ex-dx*ey)/L:Math.hypot(ex,ey);if(d>md){md=d;mi=i}}
   if(md>eps){keep[mi]=1;st.push([a,mi],[mi,b])}}
  const out=[];for(let i=0;i<n;i++)if(keep[i])out.push(p[2*i],p[2*i+1]);return out}
-const DRAW_MAX=100*1024,PAD_W=400,PAD_H=300,BRUSH=[2,4,8,14];
+// 종이 좌표계: 가로 600 x 세로 800 (종이 비율 3:4). 저장할 때는 그린 부분만 잘라서 그 자리에 붙임
+const DRAW_MAX=100*1024,PAD_W=600,PAD_H=800,BRUSH=[3,6,12,20];
 const linkOf=slug=>location.origin+location.pathname+'#/g/'+slug;
 async function loadGroup(slug){
  const{data,error}=await sb.rpc('get_board',{p_slug:slug});
@@ -111,24 +112,25 @@ async function paper(slug,tid){
  let drawings={};
  if(t.messages.some(m=>m.kind==='drawing')){const r=await sb.rpc('get_drawings',{p_slug:slug,p_target:tid});drawings=r.data||{}}
  const st={x:15,y:20,w:60,fs:5.5,rot:0,color:TCOLORS[0],font:'sans'};
- let mode='text';const pad={v:1,w:PAD_W,h:PAD_H,strokes:[]},brush={c:TCOLORS[0],s:4};
+ let mode='text';const pad={strokes:[]},brush={c:TCOLORS[0],s:6};
  app.innerHTML=`<div class="topbar"><a href="#/g/${esc(slug)}">← ${esc(data.group.title)}</a>${copyBtnHtml()}</div>
  <div class="card"><h2 style="margin:0">${esc(t.name)}에게</h2><p class="muted" style="margin:4px 0 0">${esc(t.description)}</p></div>
  <div class="paper" id="paper">${paperMsgs(t.messages,own,false,drawings)}
   ${t.messages.length?'':'<div class="empty">아직 아무도 쓰지 않았어요<br>아래에서 첫 메시지를 남겨보세요</div>'}
-  <div class="pm edit" id="eb"><span class="grip" id="gr">✥</span><div id="tx" contenteditable="true" data-ph="여기에 마음을 적어주세요"></div><div id="dv" class="dv" hidden></div><span class="rz" id="rz"></span></div></div>
+  <div class="pm edit" id="eb"><span class="grip" id="gr">✥</span><div id="tx" contenteditable="true" data-ph="여기에 마음을 적어주세요"></div><span class="rz" id="rz"></span></div>
+  <svg id="pad" class="padov" viewBox="0 0 ${PAD_W} ${PAD_H}" fill="none" stroke-linecap="round" stroke-linejoin="round" hidden></svg></div>
  <div class="ctl"><div class="row tabs"><button class="sub fb on" data-mode="text">✏️ 글 쓰기</button><button class="sub fb" data-mode="draw">🎨 그림 그리기</button></div>
  <p class="muted" style="margin:0" id="hint">글을 입력하고 ✥로 위치, ■로 크기를 조정하세요. 작성자는 표시되지 않아요.</p>
- <div id="padwrap" hidden><div class="pad">${drawingSvg(pad,'id="pad"')}</div>
-  <div class="row" style="margin-top:8px"><b>굵기</b>${BRUSH.map(b=>`<button class="sub bb" data-b="${b}"><i style="width:${b+2}px;height:${b+2}px"></i></button>`).join('')}
+ <div id="padwrap" hidden>
+  <div class="row"><b>굵기</b>${BRUSH.map((b,i)=>`<button class="sub bb" data-b="${b}"><i style="width:${[3,6,10,15][i]}px;height:${[3,6,10,15][i]}px"></i></button>`).join('')}
   <button class="sub small" id="undo" style="margin-left:auto">↶ 되돌리기</button><button class="sub small" id="clr">지우기</button></div>
   <div class="muted" id="dsz" style="font-size:12px;margin-top:4px"></div></div>
  <div class="row"><b>색</b>${TCOLORS.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
  <div class="row" id="fontrow"><b>글씨체</b>${Object.keys(FONTS).map(k=>`<button class="sub fb" data-f="${k}" style="font-family:${FONTS[k]}">${FONT_NAMES[k]}</button>`).join('')}</div>
- <div class="row"><b>기울기</b><input type="range" id="rot" min="-20" max="20" value="0" style="width:200px;margin:0"></div>
+ <div class="row" id="rotrow"><b>기울기</b><input type="range" id="rot" min="-20" max="20" value="0" style="width:200px;margin:0"></div>
  <div class="row"><button id="send" style="margin-left:auto">종이에 붙이기</button></div></div>`;
  bindCopy(slug);
- const pg=$('#paper'),eb=$('#eb'),tx=$('#tx'),dv=$('#dv'),padEl=$('#pad');
+ const pg=$('#paper'),eb=$('#eb'),tx=$('#tx'),padEl=$('#pad');
  const apply=()=>{eb.style.cssText=msgStyle(st);tx.style.minHeight='1.2em';
   const cur=mode==='draw'?brush.c:st.color;
   document.querySelectorAll('.sw').forEach(s=>s.classList.toggle('on',s.dataset.c===cur));
@@ -147,12 +149,21 @@ async function paper(slug,tid){
  document.querySelectorAll('[data-f]').forEach(s=>s.onclick=()=>{st.font=s.dataset.f;apply()});
  document.querySelectorAll('[data-b]').forEach(s=>s.onclick=()=>{brush.s=+s.dataset.b;apply()});
  // 글 / 그림 전환
- const setMode=m=>{mode=m;const d=m==='draw';tx.hidden=d;dv.hidden=!d;$('#padwrap').hidden=!d;$('#fontrow').hidden=d;
-  $('#hint').textContent=d?'아래 칸에 그리면 종이에 바로 보여요. ✥로 위치, ■로 크기를 조정하세요. 작성자는 표시되지 않아요.':'글을 입력하고 ✥로 위치, ■로 크기를 조정하세요. 작성자는 표시되지 않아요.';apply()};
+ const setMode=m=>{mode=m;const d=m==='draw';eb.hidden=d;padEl.toggleAttribute('hidden',!d);pg.classList.toggle('drawing',d);
+  $('#padwrap').hidden=!d;$('#fontrow').hidden=d;$('#rotrow').hidden=d;
+  $('#hint').textContent=d?'종이 위에 바로 그리세요. 그리는 동안 종이는 스크롤되지 않으니 종이 밖을 밀어 움직이세요. 작성자는 표시되지 않아요.':'글을 입력하고 ✥로 위치, ■로 크기를 조정하세요. 작성자는 표시되지 않아요.';apply()};
  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
- // 그림판: 손가락·펜·마우스 모두 pointer 이벤트로 처리
- const padSize=()=>JSON.stringify(pad).length;
- const refresh=()=>{padEl.innerHTML=pad.strokes.map(strokeSvg).join('');dv.innerHTML=drawingSvg(pad);
+ // 종이 위에 바로 그리기: 손가락·펜·마우스 모두 pointer 이벤트로 처리
+ // 저장할 그림 = 그린 부분을 감싸는 상자만큼 잘라낸 것. 상자의 위치·크기가 메시지의 x,y,w가 됨
+ const crop=()=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const s of pad.strokes){const m=s.s/2+2;for(let i=0;i<s.p.length;i+=2){x0=Math.min(x0,s.p[i]-m);x1=Math.max(x1,s.p[i]+m);y0=Math.min(y0,s.p[i+1]-m);y1=Math.max(y1,s.p[i+1]+m)}}
+  x0=Math.floor(cl(x0,0,PAD_W));x1=Math.ceil(cl(x1,0,PAD_W));y0=Math.floor(cl(y0,0,PAD_H));y1=Math.ceil(cl(y1,0,PAD_H));
+  const minW=PAD_W*.1;if(x1-x0<minW){x0=Math.floor(cl((x0+x1-minW)/2,0,PAD_W-minW));x1=x0+minW}  // 서버 최소 너비 10%
+  if(y0>PAD_H*.95)y0=PAD_H*.95;if(y1-y0<10)y1=y0+10;                                                // 서버 y 최대 95%, 높이 최소 10
+  return{x:x0/PAD_W*100,y:y0/PAD_H*100,w:(x1-x0)/PAD_W*100,
+   d:{v:1,w:x1-x0,h:y1-y0,strokes:pad.strokes.map(s=>({c:s.c,s:s.s,p:s.p.map((v,i)=>i%2?v-y0:v-x0)}))}}};
+ const padSize=()=>pad.strokes.length?JSON.stringify(crop().d).length:0;
+ const refresh=()=>{padEl.innerHTML=pad.strokes.map(strokeSvg).join('');
   const kb=padSize()/1024;$('#dsz').textContent=pad.strokes.length?`획 ${pad.strokes.length}개 · ${kb.toFixed(1)}KB / 100KB`:'';
   $('#dsz').style.color=kb*1024>DRAW_MAX?'#c33':''};
  let cur=null,curPath=null,pid=null;
@@ -174,7 +185,7 @@ async function paper(slug,tid){
  $('#send').onclick=async()=>{let call;
   if(mode==='draw'){if(!pad.strokes.length)return alert('그림을 그려 주세요');
    if(padSize()>DRAW_MAX)return alert('그림이 너무 커요. 획을 조금 줄여 주세요 (최대 100KB)');
-   call=['add_paper_drawing',{p_target:tid,p_drawing:pad,p_x:st.x,p_y:st.y,p_w:st.w,p_rot:st.rot}]}
+   const c=crop();call=['add_paper_drawing',{p_target:tid,p_drawing:c.d,p_x:c.x,p_y:c.y,p_w:c.w,p_rot:0}]}
   else{const content=tx.innerText.trim();if(!content)return alert('내용을 입력하세요');
    call=['add_paper_message',{p_target:tid,p_content:content,p_x:st.x,p_y:st.y,p_w:st.w,p_fs:st.fs,p_rot:st.rot,p_color:st.color,p_font:st.font}]}
   $('#send').disabled=true;
