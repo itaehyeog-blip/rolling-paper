@@ -335,7 +335,11 @@ async function admin(slug){
   <h3>대상 추가</h3><input id="tn" placeholder="이름"><input id="tt" placeholder="소그룹 (선택, 예: 소속·팀)" maxlength="30" list="teamlist"><textarea id="td" placeholder="설명"></textarea>
   <label class="fl2">종이 크기 <span class="muted">사람 수는 대략이에요. 나중에 바꿀 수 있어요.</span></label>${sizeSelect('tpg')}
   <label class="fpick"><input id="tp" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><span class="sub fbtn">사진 선택</span><span class="muted" id="tpn">선택 안 함</span></label>
-  <button id="ta" class="wide">추가</button></aside><div class="amain">
+  <button id="ta" class="wide">추가</button>
+<section class="aset"><h3>공개 설정</h3><p class="muted">${g.is_public?'공개 그룹: 메인 목록에 보이고 링크 없이도 찾을 수 있어요.':'링크 전용 그룹: 링크를 아는 사람만 들어올 수 있어요.'}</p>
+  <button class="sub" id="tg">${g.is_public?'링크 전용으로 바꾸기':'공개로 바꾸기'}</button></section>
+ <section class="aset danger"><h3>그룹 삭제</h3><p class="muted">그룹과 모든 대상, 메시지, 사진이 지워지고 되돌릴 수 없어요.</p>
+  <button class="del big" id="gdel">그룹 삭제</button></section></aside><div class="amain">
  <datalist id="teamlist">${teamsOf(data.targets).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  <h3>대상 ${data.targets.length}명</h3><div class="alist">`;
  const list=[...data.targets].sort((a,b)=>byName((a.team||'').trim()||'\uffff',(b.team||'').trim()||'\uffff')||byName(a.name,b.name));
@@ -350,10 +354,7 @@ async function admin(slug){
  }
  h+='</div>';
  if(!data.targets.length)h+='<p class="muted">아직 대상이 없어요. 왼쪽에서 추가해 주세요.</p>';
- h+=`<section class="aset"><h3>공개 설정</h3><p class="muted">${g.is_public?'공개 그룹: 메인 목록에 보이고 링크 없이도 찾을 수 있어요.':'링크 전용 그룹: 링크를 아는 사람만 들어올 수 있어요.'}</p>
-  <button class="sub" id="tg">${g.is_public?'링크 전용으로 바꾸기':'공개로 바꾸기'}</button></section>
- <section class="aset danger"><h3>그룹 삭제</h3><p class="muted">그룹과 모든 대상, 메시지, 사진이 지워지고 되돌릴 수 없어요.</p>
-  <button class="del big" id="gdel">그룹 삭제</button></section></div></div>`;
+ h+='</div></div>';
  app.innerHTML=h;
  $('#tp').onchange=()=>{$('#tpn').textContent=$('#tp').files[0]?.name||'선택 안 함'};
  $('#gdel').onclick=async()=>{const v=prompt(`정말 삭제하려면 그룹 이름을 그대로 입력하세요.\n${g.title}`);if(v===null)return;
