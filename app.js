@@ -153,7 +153,7 @@ async function paper(slug,tid){
   <svg id="pad" class="padov" viewBox="0 0 ${PAD_W} ${PAD_H}" fill="none" stroke-linecap="round" stroke-linejoin="round" hidden></svg></div>
  <div class="ctl">
  <p class="muted hint" id="hint">글을 입력하고 상자의 손잡이로 위치, 크기, 기울기를 조정하세요. 작성자는 표시되지 않아요.</p>
- <div class="row top"><div class="seg tabs"><button class="sub fb on" data-mode="text">글</button><button class="sub fb" data-mode="draw">그림</button></div><button id="send">종이에 붙이기</button></div>
+ <div class="row top"><div class="seg tabs"><button class="sub fb on" data-mode="text">글</button><button class="sub fb" data-mode="draw">그림</button></div><button id="send">결정</button></div>
  <div class="row"><b>색</b>${TCOLORS.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
  <div class="hsv" id="hsv"><div class="sv" id="sv"><i id="svk"></i></div><div class="hue" id="hue"><i id="huek"></i></div></div>
  <div class="row cpick"><button type="button" class="cprev" id="cprev" title="색 고르기" aria-label="색 고르기"></button><input id="hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="색 코드 (#RRGGBB)" placeholder="#RRGGBB">
