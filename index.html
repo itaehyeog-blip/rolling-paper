@@ -95,11 +95,20 @@ details summary{cursor:pointer;margin-top:10px;color:var(--muted)}
 }
 @media (min-width:960px){
  main{max-width:1180px}
- .pwrap{grid-template-columns:minmax(0,820px) 320px;justify-content:center;align-items:start}
- .ctl{position:sticky;top:76px}
+ /* 종이 페이지: 종이를 화면 높이에 맞춰 최대한 크게. --pw = 종이 너비 */
+ main:has(.pwrap){max-width:none;--side:320px;--pw:min(calc(100vw - var(--side) - 64px),calc((100dvh - 170px)*1.414))}
+ .phead{width:calc(var(--pw) + var(--side) + 16px);max-width:100%;margin:0 auto 12px}
+ .pwrap{grid-template-columns:var(--pw) var(--side);justify-content:center;align-items:stretch}
+ .paper{max-width:none}
+ .ctl{display:flex;flex-direction:column;gap:14px;max-height:calc(100dvh - 100px);overflow:auto;position:sticky;top:76px}
+ .ctl .hint{font-size:13px;line-height:1.5}
  .ctl .row{flex-wrap:wrap;overflow:visible}
- .ctl .top{flex-direction:column;align-items:stretch}#send{padding:11px}
+ .ctl .row>b{display:block;width:100%;font-size:12px}
+ .ctl .top{display:contents}.ctl .seg{flex:none}.seg .fb{padding:9px 6px}
+ #send{order:99;margin-top:auto;padding:13px;font-size:16px}
+ .rotw{width:100%;margin:0}.rotw input{flex:1;width:auto}
 }
+@media (min-width:1600px){main:has(.pwrap){--side:360px}}
 /* 메인 */
 .hero{text-align:center;padding:36px 12px 30px}.hero h1{font-size:30px;font-weight:800;letter-spacing:-1px;margin:0 0 8px}
 .hero p{margin:0 auto 18px;max-width:420px;font-size:15px;line-height:1.5}.hero button{padding:12px 22px;font-size:16px}
