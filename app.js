@@ -47,13 +47,16 @@ function signup(){if(user)return location.hash='#/';
   if(data.user&&data.user.identities&&data.user.identities.length===0)return m.textContent=AUTH_ERR['User already registered'];
   app.innerHTML=`<div class="card"><h2>인증 메일을 보냈어요</h2><p><b>${esc(email)}</b> 으로 보낸 메일의 인증 링크를 눌러주세요.</p><p class="muted">인증을 마친 뒤 로그인 페이지에서 로그인하면 됩니다.</p><button onclick="location.hash='#/login'">로그인 페이지로</button></div>`}}
 const groupCards=(list,sub)=>`<div class="glist">${list.map(g=>`<a class="card" href="#/g/${esc(g.slug)}"><b>${esc(g.title)}</b><div class="muted desc">${esc(sub(g))}</div></a>`).join('')}</div>`;
-// 메인: 공개 그룹 목록이 중심. 그룹 만들기는 팝업(openCreate), 내 그룹은 #/my
+// 메인: 그룹 페이지와 같은 틀. 왼쪽 박스(검색·만들기) + 공개 롤링페이퍼 카드. 그룹 만들기는 팝업(openCreate), 내 그룹은 #/my
 async function home(){
- const{data:pub}=await sb.from('groups').select('title,slug,description').eq('is_public',true).order('created_at',{ascending:false}).limit(30);
- app.innerHTML=`<section class="hero"><h1>마음을 모아 전해요</h1><p class="muted">친구·동료에게 익명으로 롤링페이퍼를 남겨 보세요. 메시지는 로그인 없이 쓸 수 있어요.</p>
- <button id="mk">＋ 새 롤링페이퍼 만들기</button></section>
- <h2>공개 롤링페이퍼</h2>`+(pub?.length?groupCards(pub,g=>g.description||''):'<p class="muted">아직 공개된 롤링페이퍼가 없어요.</p>');
- $('#mk').onclick=openCreate}
+ const{data:pub}=await sb.from('groups').select('title,slug,description').eq('is_public',true).order('created_at',{ascending:false}).limit(100);
+ app.innerHTML=`<div class="bhead"><h2>공개 롤링페이퍼</h2></div>
+ <div class="bwrap"><aside class="bside">${pub?.length?`<input id="q" type="search" placeholder="롤링페이퍼 검색" autocomplete="off">`:''}
+  <button id="mk" class="wide">새 롤링페이퍼 만들기</button></aside>
+ <div>${pub?.length?groupCards(pub,g=>g.description||''):''}<p class="muted" id="none" ${pub?.length?'hidden':''}>${pub?.length?'찾는 롤링페이퍼가 없어요.':'아직 공개된 롤링페이퍼가 없어요.'}</p></div></div>`;
+ $('#mk').onclick=openCreate;
+ const q=$('#q');if(q)q.oninput=()=>{const v=q.value.trim().toLowerCase();let n=0;
+  document.querySelectorAll('.glist .card').forEach(c=>{const ok=!v||c.textContent.toLowerCase().includes(v);c.hidden=!ok;n+=ok});$('#none').hidden=n>0}}
 async function myGroups(){if(!user)return location.hash='#/login';
  const{data}=await sb.from('groups').select('*').eq('owner_id',user.id).order('created_at',{ascending:false});
  app.innerHTML=`<div class="topbar"><h2 style="margin:0">내 롤링페이퍼</h2><button id="mk">＋ 새로 만들기</button></div>`
