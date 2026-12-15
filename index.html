@@ -49,7 +49,7 @@ a{color:oklch(55% 0.133 239.443)}.muted{color:var(--muted);font-size:14px}
 details summary{cursor:pointer;margin-top:10px;color:var(--muted)}
 /* 종이 페이지 */
 .phead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-.phead .back{flex:none;text-decoration:none;font-size:22px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+.back{flex:none;text-decoration:none;font-size:22px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
 .phead .pt{flex:1;min-width:0}.phead h2{margin:0;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .phead .pt .muted{display:block;margin-top:-2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pwrap{display:grid;gap:16px;justify-items:center}
@@ -118,6 +118,19 @@ dialog{border:0;border-radius:var(--r-box);padding:20px;width:min(440px,calc(100
 dialog::backdrop{background:#0006}dialog h3{margin-top:0}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.4}.chk input{width:auto;margin:2px 0 0}
 .row.end{justify-content:flex-end}
+/* 그룹 페이지 */
+.bside{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-box);padding:16px;margin-bottom:14px}
+.bnav{display:flex;align-items:center;gap:8px;margin-bottom:10px}.bnav .sp{flex:1}
+.bside h2{margin:0 0 6px;word-break:keep-all}.bdesc{margin:0 0 14px;color:var(--muted);line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.bside input{margin:0}
+.icb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;padding:0;border-radius:50%;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+
+@media (min-width:960px){
+ main:has(.bwrap){max-width:1400px}
+ .bwrap{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start}
+ .bside{position:sticky;top:76px;margin:0;min-height:calc(100dvh - 110px);display:flex;flex-direction:column}
+ .tgrid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+}
 [hidden]{display:none!important}
 </style></head><body>
 <header><a class="logo" href="#/">롤링페이퍼</a><div id="auth"></div></header>

@@ -97,27 +97,28 @@ async function loadGroup(slug){
  if(error||!data){app.innerHTML='<div class="card">그룹을 찾을 수 없어요.</div>';return null}
  return data;
 }
-function copyBtnHtml(){return `<button class="sub small" id="cp">링크 복사</button>`}
+const svg=d=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON={link:svg('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'),
+ gear:svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>')};
+function copyBtnHtml(){return `<button class="icb" id="cp" title="링크 복사" aria-label="링크 복사">${ICON.link}</button>`}
 function bindCopy(slug){const b=$('#cp');if(b)b.onclick=()=>{navigator.clipboard.writeText(linkOf(slug));alert('링크를 복사했어요')}}
 
-// 1) 그룹 페이지: 대상 카드 목록 (누구나)
+// 1) 그룹 페이지: 왼쪽 박스(이름·설명·검색) + 대상 카드 (누구나). 대상은 항상 가나다순
 async function board(slug){
  const data=await loadGroup(slug);if(!data)return;
  const g=data.group,own=data.is_owner;
- let h=`<div class="topbar"><a href="#/">← 홈</a>${copyBtnHtml()}</div>
- <div class="card"><h2>${esc(g.title)}</h2><p>${esc(g.description)}</p>
- <div class="row muted">${g.is_public?'공개 그룹':'링크 전용 그룹'}${own?` · <button class="sub small" onclick="location.hash='#/g/${esc(slug)}/admin'">관리</button>`:''}</div></div>
- <div class="tgrid">`;
- for(const t of data.targets){
-  h+=`<a class="tcard" href="#/g/${esc(slug)}/t/${t.id}">
+ const ts=[...data.targets].sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+ app.innerHTML=`<div class="bwrap"><aside class="bside">
+  <div class="bnav"><a class="back" href="#/" aria-label="홈으로">←</a><span class="sp"></span>${copyBtnHtml()}${own?`<a class="icb" href="#/g/${esc(slug)}/admin" title="관리" aria-label="관리">${ICON.gear}</a>`:''}</div>
+  <h2>${esc(g.title)}</h2>${g.description?`<p class="bdesc">${esc(g.description)}</p>`:''}
+  ${ts.length?`<input id="q" type="search" placeholder="이름 검색" autocomplete="off">`:''}</aside>
+ <div><div class="tgrid">${ts.map(t=>`<a class="tcard" href="#/g/${esc(slug)}/t/${t.id}" data-q="${esc((t.name+' '+(t.description||'')).toLowerCase())}">
    ${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
-   <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span></a>`;
- }
- h+='</div>';
- if(!data.targets.length)h+='<p class="muted" style="text-align:center">아직 대상이 없어요.</p>';
- app.innerHTML=h;
+   <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span></a>`).join('')}</div>
+  <p class="muted" id="none" style="text-align:center" ${ts.length?'hidden':''}>${ts.length?'찾는 이름이 없어요.':'아직 대상이 없어요.'}</p></div></div>`;
  bindCopy(slug);
-}
+ const q=$('#q');if(q)q.oninput=()=>{const v=q.value.trim().toLowerCase();let n=0;
+  document.querySelectorAll('.tcard').forEach(c=>{const ok=!v||c.dataset.q.includes(v);c.hidden=!ok;n+=ok});$('#none').hidden=n>0}}
 
 // 2) 롤링페이퍼 페이지: 보기 + 쓰기 (누구나)
 async function paper(slug,tid){
