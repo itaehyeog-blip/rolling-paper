@@ -54,6 +54,7 @@ details summary{cursor:pointer;margin-top:10px;color:var(--muted)}
 .phead .pt .muted{display:block;margin-top:-2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pwrap{display:grid;gap:16px;justify-items:center}
 .paper{position:relative;container-type:inline-size;aspect-ratio:297/210;width:100%;max-width:860px;overflow:hidden;border-radius:2px;background:#fff;box-shadow:0 1px 2px #0000001a,0 8px 24px #00000024}
+.paper.long .empty{bottom:auto;height:calc(100cqw*210/297)}
 .paper .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#aaa;line-height:1.6;font-size:16px}
 .pm{position:absolute;white-space:pre-wrap;word-break:break-word;line-height:1.25;transform-origin:top left}
 .pm.faded{opacity:.35;pointer-events:none}
@@ -127,6 +128,8 @@ dialog{border:0;border-radius:var(--r-box);padding:20px;width:min(440px,calc(100
 dialog::backdrop{background:#0006}dialog h3{margin-top:0}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.4}.chk input{width:auto;margin:2px 0 0}
 .row.end{justify-content:flex-end}
+.fl2{display:block;font-weight:600;font-size:14px;margin:2px 0 4px}.fl2 .muted{display:block;font-weight:400;font-size:12px}
+.psel{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-field);margin:0 0 12px;background:#fff;color:var(--ink)}
 /* 그룹 페이지 */
 .bside{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-box);padding:16px;margin-bottom:14px}
 .bhead{margin:0 0 14px}.bhead h2{margin:0 0 4px;word-break:keep-all}

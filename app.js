@@ -107,6 +107,9 @@ function bindCopy(slug){const b=$('#cp');if(b)b.onclick=()=>{navigator.clipboard
 // 소그룹이 있으면 소그룹별 제목 아래 모아 보여주고, 왼쪽 박스에서 소그룹 하나만 골라 볼 수 있어요
 // 소그룹 값은 바뀔 때만 보냄 (migrate5.sql 실행 전에도 다른 기능은 그대로 쓰이게)
 const teamField=(v,old='')=>{v=String(v||'').trim().slice(0,30);return v===(old||'').trim()?{}:{team:v}};
+const PAGE_OPTS=[1,2,3,5,10,20,50,100,200];
+const pagesOf=t=>Math.min(200,Math.max(1,parseInt(t&&t.pages)||1));
+const pagesSelect=(id,cur=1)=>`<select id="${id}" class="psel">${[...new Set([...PAGE_OPTS,cur])].sort((a,b)=>a-b).map(n=>`<option value="${n}"${n===cur?' selected':''}>A4 ${n}장${n===1?'':' (아래로 이어짐)'}</option>`).join('')}</select>`;
 const byName=(a,b)=>a.localeCompare(b,'ko');
 const teamsOf=ts=>[...new Set(ts.map(t=>(t.team||'').trim()).filter(Boolean))].sort(byName);
 const tcard=(slug,t)=>`<a class="tcard" href="#/g/${esc(slug)}/t/${t.id}" data-q="${esc((t.name+' '+(t.description||'')).toLowerCase())}">
@@ -143,14 +146,16 @@ async function paper(slug,tid){
  const own=data.is_owner;
  let drawings={};
  if(t.messages.some(m=>m.kind==='drawing')){const r=await sb.rpc('get_drawings',{p_slug:slug,p_target:tid});drawings=r.data||{}}
- const st={x:15,y:20,w:45,fs:4,rot:0,color:TCOLORS[0],font:'sans'};
+ // 종이 크기: A4 N장을 아래로 이어 붙인 종이. 위치는 전체 높이의 %, 글자 크기는 너비 기준이라 장수와 상관없이 같음
+ const N=pagesOf(t),PH=PAD_H*N;
+ const st={x:15,y:20/N,w:45,fs:4,rot:0,color:TCOLORS[0],font:'sans'};
  let mode='text';const pad={strokes:[]},brush={c:TCOLORS[0],s:6};
  app.innerHTML=`<div class="phead"><a class="back" href="#/g/${esc(slug)}" title="${esc(data.group.title)}" aria-label="${esc(data.group.title)}(으)로 돌아가기">←</a>
  <div class="pt"><h2>${esc(t.name)}에게</h2>${t.description?`<span class="muted">${esc(t.description)}</span>`:''}</div>${copyBtnHtml()}</div>
- <div class="pwrap"><div class="paper" id="paper">${paperMsgs(t.messages,own,false,drawings)}
+ <div class="pwrap"><div class="paper${N>1?' long':''}" id="paper" style="aspect-ratio:297/${210*N};--pages:${N}">${paperMsgs(t.messages,own,false,drawings)}
   ${t.messages.length?'':'<div class="empty">아직 아무도 쓰지 않았어요<br>첫 메시지를 남겨보세요</div>'}
   <div class="pm edit" id="eb"><span class="grip" id="gr">✥</span><div id="tx" contenteditable="true" data-ph="여기에 마음을 적어주세요"></div><span class="rt" id="rt" title="돌려서 기울이기 (두 번 누르면 바로)">${svg('<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>')}</span><span class="rz" id="rz"></span></div>
-  <svg id="pad" class="padov" viewBox="0 0 ${PAD_W} ${PAD_H}" fill="none" stroke-linecap="round" stroke-linejoin="round" hidden></svg></div>
+  <svg id="pad" class="padov" viewBox="0 0 ${PAD_W} ${PH}" fill="none" stroke-linecap="round" stroke-linejoin="round" hidden></svg></div>
  <div class="ctl">
  <p class="muted hint" id="hint">글을 입력하고 상자의 손잡이로 위치, 크기, 기울기를 조정하세요. 작성자는 표시되지 않아요.</p>
  <div class="row top"><div class="seg tabs"><button class="sub fb on" data-mode="text">글</button><button class="sub fb" data-mode="draw">그림</button></div><button id="send">결정</button></div>
@@ -182,7 +187,10 @@ async function paper(slug,tid){
   const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up)};
   el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up)});
  const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
- drag($('#gr'),(s,dx,dy)=>{st.x=cl(s.x+dx,0,95);st.y=cl(s.y+dy,0,92)});
+ drag($('#gr'),(s,dx,dy)=>{st.x=cl(s.x+dx,0,95);st.y=cl(s.y+dy,0,100-8/N)});
+ // 글 모드에서 종이의 빈 곳을 누르면 글 상자가 그 자리로 옴 (긴 종이에서 끌고 내려가지 않아도 되게)
+ pg.addEventListener('click',e=>{if(mode!=='text'||e.target.closest('#eb,button'))return;const r=pg.getBoundingClientRect();
+  st.x=cl((e.clientX-r.left)/r.width*100,0,95);st.y=cl((e.clientY-r.top)/r.height*100,0,100-8/N);apply();tx.focus()});
  // 크기: 모서리 손잡이를 끌면 글자 전체가 비율대로 커지고 작아짐 (상자 기울기 방향으로 계산)
  const rz=$('#rz');
  rz.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();rz.setPointerCapture(e.pointerId);
@@ -218,17 +226,17 @@ async function paper(slug,tid){
  // 저장할 그림 = 그린 부분을 감싸는 상자만큼 잘라낸 것. 상자의 위치·크기가 메시지의 x,y,w가 됨
  const crop=()=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const s of pad.strokes){const m=s.s/2+2;for(let i=0;i<s.p.length;i+=2){x0=Math.min(x0,s.p[i]-m);x1=Math.max(x1,s.p[i]+m);y0=Math.min(y0,s.p[i+1]-m);y1=Math.max(y1,s.p[i+1]+m)}}
-  x0=Math.floor(cl(x0,0,PAD_W));x1=Math.ceil(cl(x1,0,PAD_W));y0=Math.floor(cl(y0,0,PAD_H));y1=Math.ceil(cl(y1,0,PAD_H));
+  x0=Math.floor(cl(x0,0,PAD_W));x1=Math.ceil(cl(x1,0,PAD_W));y0=Math.floor(cl(y0,0,PH));y1=Math.ceil(cl(y1,0,PH));
   const minW=PAD_W*.1;if(x1-x0<minW){x0=Math.floor(cl((x0+x1-minW)/2,0,PAD_W-minW));x1=x0+minW}  // 서버 최소 너비 10%
-  if(y0>PAD_H*.95)y0=PAD_H*.95;if(y1-y0<10)y1=y0+10;                                                // 서버 y 최대 95%, 높이 최소 10
-  return{x:x0/PAD_W*100,y:y0/PAD_H*100,w:(x1-x0)/PAD_W*100,
+  if(y0>PH*.999)y0=Math.floor(PH*.999);if(y1-y0<10)y1=y0+10;                                                // 서버 y 최대 99.9%, 높이 최소 10
+  return{x:x0/PAD_W*100,y:y0/PH*100,w:(x1-x0)/PAD_W*100,
    d:{v:1,w:x1-x0,h:y1-y0,strokes:pad.strokes.map(s=>({c:s.c,s:s.s,p:s.p.map((v,i)=>i%2?v-y0:v-x0)}))}}};
  const padSize=()=>pad.strokes.length?JSON.stringify(crop().d).length:0;
  const refresh=()=>{padEl.innerHTML=pad.strokes.map(strokeSvg).join('');$('#undo').disabled=!past.length;$('#redo').disabled=!future.length;$('#clr').disabled=!pad.strokes.length;
   const kb=padSize()/1024;$('#dsz').textContent=pad.strokes.length?`획 ${pad.strokes.length}개 · ${kb.toFixed(1)}KB / 100KB`:'';
   $('#dsz').style.color=kb*1024>DRAW_MAX?'#c33':''};
  let cur=null,curPath=null,pid=null;
- const toPad=e=>{const r=padEl.getBoundingClientRect();return[Math.round(cl((e.clientX-r.left)/r.width*PAD_W,0,PAD_W)),Math.round(cl((e.clientY-r.top)/r.height*PAD_H,0,PAD_H))]};
+ const toPad=e=>{const r=padEl.getBoundingClientRect();return[Math.round(cl((e.clientX-r.left)/r.width*PAD_W,0,PAD_W)),Math.round(cl((e.clientY-r.top)/r.height*PH,0,PH))]};
  padEl.addEventListener('pointerdown',e=>{if(pid!==null)return;e.preventDefault();pid=e.pointerId;padEl.setPointerCapture(pid);
   cur={c:brush.c,s:brush.s,p:toPad(e)};padEl.insertAdjacentHTML('beforeend',strokeSvg(cur));curPath=padEl.lastElementChild});
  padEl.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;
@@ -286,13 +294,15 @@ async function admin(slug){
  <div class="card"><h2 style="margin:0">관리 · ${esc(g.title)}</h2></div>
  <div class="card"><h3>공개 설정</h3><p class="muted">${g.is_public?'공개 그룹: 목록에 노출되고 링크 없이도 찾을 수 있어요.':'링크 전용 그룹: 링크를 아는 사람만 들어올 수 있어요.'}</p>
   <button id="tg">${g.is_public?'링크 전용으로 바꾸기':'공개로 바꾸기'}</button></div>
- <div class="card"><h3>대상 추가</h3><input id="tn" placeholder="이름"><input id="tt" placeholder="소그룹 (선택, 예: 소속·팀)" maxlength="30" list="teamlist"><textarea id="td" placeholder="설명"></textarea><input id="tp" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><button id="ta">추가</button></div>
+ <div class="card"><h3>대상 추가</h3><input id="tn" placeholder="이름"><input id="tt" placeholder="소그룹 (선택, 예: 소속·팀)" maxlength="30" list="teamlist"><textarea id="td" placeholder="설명"></textarea>
+  <label class="fl2">종이 크기 <span class="muted">A4 한 장에 보통 15명 안팎이 써요. 나중에 바꿀 수 있어요.</span></label>${pagesSelect('tpg')}
+  <input id="tp" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><button id="ta">추가</button></div>
  <datalist id="teamlist">${teamsOf(data.targets).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  <h3>대상 관리</h3>`;
  const list=[...data.targets].sort((a,b)=>byName((a.team||'').trim()||'\uffff',(b.team||'').trim()||'\uffff')||byName(a.name,b.name));
  for(const t of list){
   h+=`<div class="card"><div class="t">${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
-  <div style="flex:1"><b>${esc(t.name)}</b>${(t.team||'').trim()?` <span class="badge">${esc(t.team)}</span>`:''}<div class="muted">${esc(t.description)} · 메시지 ${t.messages.length}개</div>
+  <div style="flex:1"><b>${esc(t.name)}</b>${(t.team||'').trim()?` <span class="badge">${esc(t.team)}</span>`:''}<div class="muted">${[t.description,`A4 ${pagesOf(t)}장`,`메시지 ${t.messages.length}개`].filter(Boolean).map(esc).join(' · ')}</div>
   <div class="row" style="margin-top:6px"><button class="sub small" data-edit="${t.id}">수정</button><button class="del" data-dt="${t.id}">삭제</button>
   <a href="#/g/${esc(slug)}/t/${t.id}">종이 보기</a></div></div></div>
   <details><summary>메시지 ${t.messages.length}개 (익명, 삭제만 가능)</summary>
@@ -307,11 +317,8 @@ async function admin(slug){
   if(f){if(!PHOTO_TYPES.includes(f.type))return alert('JPG, PNG, WEBP, GIF 사진만 올릴 수 있어요');
    const img=await shrinkPhoto(f);if(img.size>PHOTO_MAX)return alert('사진은 5MB 이하만 올릴 수 있어요');
    const p=`${user.id}/${Date.now()}-${img.name.replace(/[^\w.]/g,'_')}`;const{error}=await sb.storage.from('photos').upload(p,img);if(error)return alert(error.message);photo_url=sb.storage.from('photos').getPublicUrl(p).data.publicUrl}
-  const{error}=await sb.from('targets').insert({group_id:g.id,name,description:$('#td').value,photo_url,...teamField($('#tt').value)});if(error)return alert(error.message);admin(slug)};
- document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=async()=>{const t=data.targets.find(x=>x.id===b.dataset.edit);
-  const name=prompt('이름',t.name);if(name===null)return;const description=prompt('설명',t.description||'');if(description===null)return;
-  const team=prompt('소그룹 (비우면 소그룹 없음)',t.team||'');if(team===null)return;
-  const{error}=await sb.from('targets').update({name:name.trim()||t.name,description,...teamField(team,t.team)}).eq('id',t.id);if(error)return alert(error.message);admin(slug)});
+  const{error}=await sb.from('targets').insert({group_id:g.id,name,description:$('#td').value,photo_url,...teamField($('#tt').value),...(+$('#tpg').value>1?{pages:+$('#tpg').value}:{})});if(error)return alert(error.message);admin(slug)};
+ document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editTarget(data.targets.find(x=>x.id===b.dataset.edit),data.targets,()=>admin(slug)));
  document.querySelectorAll('[data-dt]').forEach(b=>b.onclick=async()=>{if(!confirm('대상과 모든 메시지를 삭제할까요?'))return;
   const t=data.targets.find(x=>x.id===b.dataset.dt);const{error}=await sb.from('targets').delete().eq('id',b.dataset.dt);if(error)return alert(error.message);
   const path=photoPath(t&&t.photo_url);if(path)await sb.storage.from('photos').remove([path]);admin(slug)});
@@ -323,6 +330,20 @@ function toHsv(c,h0=0){const n=parseInt(c.slice(1),16),r=(n>>16&255)/255,g=(n>>8
  return{h,s:mx?d/mx:0,v:mx}}
 function hsvHex({h,s,v}){const f=k=>{const x=(k+h/60)%6;return v-v*s*Math.max(0,Math.min(x,4-x,1))};
  return '#'+[f(5),f(3),f(1)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
+// 대상 수정 팝업: 이름·소그룹·설명·종이 크기
+function editTarget(t,all,done){let d=$('#edlg');if(d)d.remove();
+ document.body.insertAdjacentHTML('beforeend',`<dialog id="edlg"><form method="dialog"><h3>대상 수정</h3>
+  <input id="en" placeholder="이름" value="${esc(t.name)}" maxlength="40"><input id="et" placeholder="소그룹 (비우면 소그룹 없음)" maxlength="30" list="teamlist2" value="${esc(t.team||'')}">
+  <datalist id="teamlist2">${teamsOf(all).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <textarea id="ed" placeholder="설명">${esc(t.description||'')}</textarea>
+  <label class="fl2">종이 크기 <span class="muted">늘려도 이미 쓴 메시지는 제자리에 있어요.</span></label>${pagesSelect('epg',pagesOf(t))}
+  <p id="em" class="muted"></p><div class="row end"><button class="sub" value="cancel" formnovalidate>취소</button><button id="es" type="button">저장</button></div></form></dialog>`);
+ d=$('#edlg');d.addEventListener('close',()=>d.remove());d.addEventListener('click',e=>{if(e.target===d)d.close()});d.showModal();
+ $('#es').onclick=async()=>{const name=$('#en').value.trim();if(!name){$('#em').textContent='이름을 입력하세요';return}
+  $('#es').disabled=true;const fail=m=>{$('#es').disabled=false;$('#em').textContent=m};
+  const{error}=await sb.from('targets').update({name,description:$('#ed').value,...teamField($('#et').value,t.team)}).eq('id',t.id);if(error)return fail(error.message);
+  const p=+$('#epg').value;if(p!==pagesOf(t)){const r=await sb.rpc('set_target_pages',{p_target:t.id,p_pages:p});if(r.error)return fail(r.error.message)}
+  d.close();done()}}
 // 사진 제한 (migrate3.sql의 버킷 설정과 같게 유지)
 const PHOTO_TYPES=['image/jpeg','image/png','image/webp','image/gif'],PHOTO_MAX=5*1024*1024;
 // 휴대폰 사진처럼 큰 사진은 긴 변 1280px WEBP로 줄여서 올림 (GIF는 움직임이 사라지지 않게 그대로)
