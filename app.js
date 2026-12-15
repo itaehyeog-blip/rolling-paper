@@ -155,7 +155,8 @@ async function paper(slug,tid){
  <p class="muted hint" id="hint">글을 입력하고 상자의 손잡이로 위치, 크기, 기울기를 조정하세요. 작성자는 표시되지 않아요.</p>
  <div class="row top"><div class="seg tabs"><button class="sub fb on" data-mode="text">글</button><button class="sub fb" data-mode="draw">그림</button></div><button id="send">종이에 붙이기</button></div>
  <div class="row"><b>색</b>${TCOLORS.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
- <div class="row" id="fontrow"><b>글씨체</b>${Object.keys(FONTS).map(k=>`<button class="sub fb" data-f="${k}" style="font-family:${FONTS[k]}">${FONT_NAMES[k]}</button>`).join('')}</div>
+ <div class="row cpick"><input type="color" id="cc" title="색 고르기" aria-label="색 고르기"><input id="hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="색 코드 (#RRGGBB)" placeholder="#RRGGBB">
+  <span id="fontrow"><b class="fl">글씨체</b><select id="font" aria-label="글씨체">${Object.keys(FONTS).map(k=>`<option value="${k}" style="font-family:${FONTS[k]}">${FONT_NAMES[k]}</option>`).join('')}</select></span></div>
  <div id="padwrap" hidden>
   <div class="row"><b>굵기</b>${BRUSH.map((b,i)=>`<button class="sub bb" data-b="${b}"><i style="width:${[3,6,10,15][i]}px;height:${[3,6,10,15][i]}px"></i></button>`).join('')}
   <button class="sub ib" id="undo" style="margin-left:auto" title="되돌리기 (Ctrl+Z)">↶</button><button class="sub ib" id="redo" title="다시하기 (Ctrl+Shift+Z, Ctrl+Y)">↷</button><button class="sub ib" id="clr">지우기</button></div>
@@ -167,7 +168,8 @@ async function paper(slug,tid){
  const apply=()=>{eb.style.cssText=msgStyle(st)+';width:max-content;white-space:pre';tx.style.minHeight='1.2em';
   const cur=mode==='draw'?brush.c:st.color;
   document.querySelectorAll('.sw').forEach(s=>s.classList.toggle('on',s.dataset.c===cur));
-  document.querySelectorAll('[data-f]').forEach(s=>s.classList.toggle('on',s.dataset.f===st.font));
+  $('#cc').value=cur;if(document.activeElement!==$('#hex'))$('#hex').value=cur.toUpperCase();
+  const fsel=$('#font');fsel.value=st.font;fsel.style.fontFamily=FONTS[st.font];
   document.querySelectorAll('[data-b]').forEach(s=>s.classList.toggle('on',+s.dataset.b===brush.s));
   document.querySelectorAll('[data-mode]').forEach(s=>s.classList.toggle('on',s.dataset.mode===mode))};
  apply();
@@ -186,7 +188,12 @@ async function paper(slug,tid){
   const up=()=>{rz.removeEventListener('pointermove',mv);rz.removeEventListener('pointerup',up)};
   rz.addEventListener('pointermove',mv);rz.addEventListener('pointerup',up)});
  document.querySelectorAll('.sw').forEach(s=>s.onclick=()=>{if(mode==='draw')brush.c=s.dataset.c;else st.color=s.dataset.c;apply()});
- document.querySelectorAll('[data-f]').forEach(s=>s.onclick=()=>{st.font=s.dataset.f;apply()});
+ // 직접 고른 색: 색상 선택 창이나 #RRGGBB 입력 (그림 모드면 붓 색)
+ const setColor=c=>{c=c.toLowerCase();if(mode==='draw')brush.c=c;else st.color=c;apply()};
+ $('#cc').oninput=e=>setColor(e.target.value);
+ $('#hex').oninput=e=>{let v=e.target.value.trim();if(v&&v[0]!=='#')v='#'+v;if(/^#[0-9a-fA-F]{6}$/.test(v))setColor(v)};
+ $('#hex').onblur=()=>apply();
+ $('#font').onchange=e=>{st.font=e.target.value;apply()};
  document.querySelectorAll('[data-b]').forEach(s=>s.onclick=()=>{brush.s=+s.dataset.b;apply()});
  // 글 / 그림 전환
  const setMode=m=>{mode=m;const d=m==='draw';eb.hidden=d;padEl.toggleAttribute('hidden',!d);pg.classList.toggle('drawing',d);
