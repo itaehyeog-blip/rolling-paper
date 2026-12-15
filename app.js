@@ -97,27 +97,43 @@ async function loadGroup(slug){
  if(error||!data){app.innerHTML='<div class="card">그룹을 찾을 수 없어요.</div>';return null}
  return data;
 }
-function copyBtnHtml(){return `<button class="sub small" id="cp">링크 복사</button>`}
+const svg=d=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON={link:svg('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'),
+ gear:svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>')};
+function copyBtnHtml(){return `<button class="icb" id="cp" title="링크 복사" aria-label="링크 복사">${ICON.link}</button>`}
 function bindCopy(slug){const b=$('#cp');if(b)b.onclick=()=>{navigator.clipboard.writeText(linkOf(slug));alert('링크를 복사했어요')}}
 
-// 1) 그룹 페이지: 대상 카드 목록 (누구나)
+// 1) 그룹 페이지: 왼쪽 박스(검색·이름·설명·소그룹) + 대상 카드 (누구나). 대상은 항상 가나다순
+// 소그룹이 있으면 소그룹별 제목 아래 모아 보여주고, 왼쪽 박스에서 소그룹 하나만 골라 볼 수 있어요
+// 소그룹 값은 바뀔 때만 보냄 (migrate5.sql 실행 전에도 다른 기능은 그대로 쓰이게)
+const teamField=(v,old='')=>{v=String(v||'').trim().slice(0,30);return v===(old||'').trim()?{}:{team:v}};
+const byName=(a,b)=>a.localeCompare(b,'ko');
+const teamsOf=ts=>[...new Set(ts.map(t=>(t.team||'').trim()).filter(Boolean))].sort(byName);
+const tcard=(slug,t)=>`<a class="tcard" href="#/g/${esc(slug)}/t/${t.id}" data-q="${esc((t.name+' '+(t.description||'')).toLowerCase())}">
+   ${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
+   <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span></a>`;
 async function board(slug){
  const data=await loadGroup(slug);if(!data)return;
  const g=data.group,own=data.is_owner;
- let h=`<div class="topbar"><a href="#/">← 홈</a>${copyBtnHtml()}</div>
- <div class="card"><h2>${esc(g.title)}</h2><p>${esc(g.description)}</p>
- <div class="row muted">${g.is_public?'공개 그룹':'링크 전용 그룹'}${own?` · <button class="sub small" onclick="location.hash='#/g/${esc(slug)}/admin'">관리</button>`:''}</div></div>
- <div class="tgrid">`;
- for(const t of data.targets){
-  h+=`<a class="tcard" href="#/g/${esc(slug)}/t/${t.id}">
-   ${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
-   <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span></a>`;
- }
- h+='</div>';
- if(!data.targets.length)h+='<p class="muted" style="text-align:center">아직 대상이 없어요.</p>';
- app.innerHTML=h;
+ const ts=[...data.targets].sort((a,b)=>byName(a.name,b.name));
+ const teams=teamsOf(ts),rest=ts.filter(t=>!(t.team||'').trim());
+ const secs=teams.length?[...teams.map(n=>({n,ts:ts.filter(t=>(t.team||'').trim()===n)})),...(rest.length?[{n:'',ts:rest}]:[])]:[{n:null,ts}];
+ app.innerHTML=`<div class="bhead"><h2>${esc(g.title)}</h2>${g.description?`<p class="bdesc">${esc(g.description)}</p>`:''}</div>
+ <div class="bwrap"><aside class="bside">
+  <div class="bnav"><a class="back" href="#/" aria-label="홈으로">←</a><span class="sp"></span>${copyBtnHtml()}${own?`<a class="icb" href="#/g/${esc(slug)}/admin" title="관리" aria-label="관리">${ICON.gear}</a>`:''}</div>
+  ${ts.length?`<input id="q" type="search" placeholder="이름 검색" autocomplete="off">`:''}
+  ${teams.length?`<nav class="teams"><button class="tm on" data-tm="*">전체</button>${secs.map((s,i)=>`<button class="tm" data-tm="${i}">${s.n?esc(s.n):'기타'}</button>`).join('')}</nav>`:''}</aside>
+ <div>${secs.map((s,i)=>`<section class="tsec" data-sec="${i}">${s.n!==null?`<h3 class="th">${s.n?esc(s.n):'기타'}</h3>`:''}<div class="tgrid">${s.ts.map(t=>tcard(slug,t)).join('')}</div></section>`).join('')}
+  <p class="muted" id="none" style="text-align:center" ${ts.length?'hidden':''}>${ts.length?'찾는 이름이 없어요.':'아직 대상이 없어요.'}</p></div></div>`;
  bindCopy(slug);
-}
+ let pick='*';const q=$('#q');
+ const filter=()=>{const v=(q?.value||'').trim().toLowerCase();let n=0;
+  document.querySelectorAll('.tsec').forEach(sec=>{let k=0;const on=pick==='*'||pick===sec.dataset.sec;
+   sec.querySelectorAll('.tcard').forEach(c=>{const ok=on&&(!v||c.dataset.q.includes(v));c.hidden=!ok;k+=ok});sec.hidden=!k;n+=k});
+  document.querySelectorAll('.tm').forEach(b=>b.classList.toggle('on',b.dataset.tm===pick));
+  $('#none').hidden=!ts.length||n>0};
+ if(q)q.oninput=filter;
+ document.querySelectorAll('.tm').forEach(b=>b.onclick=()=>{pick=b.dataset.tm;filter()})}
 
 // 2) 롤링페이퍼 페이지: 보기 + 쓰기 (누구나)
 async function paper(slug,tid){
@@ -133,25 +149,31 @@ async function paper(slug,tid){
  <div class="pt"><h2>${esc(t.name)}에게</h2>${t.description?`<span class="muted">${esc(t.description)}</span>`:''}</div>${copyBtnHtml()}</div>
  <div class="pwrap"><div class="paper" id="paper">${paperMsgs(t.messages,own,false,drawings)}
   ${t.messages.length?'':'<div class="empty">아직 아무도 쓰지 않았어요<br>첫 메시지를 남겨보세요</div>'}
-  <div class="pm edit" id="eb"><span class="grip" id="gr">✥</span><div id="tx" contenteditable="true" data-ph="여기에 마음을 적어주세요"></div><span class="rz" id="rz"></span></div>
+  <div class="pm edit" id="eb"><span class="grip" id="gr">✥</span><div id="tx" contenteditable="true" data-ph="여기에 마음을 적어주세요"></div><span class="rt" id="rt" title="돌려서 기울이기 (두 번 누르면 바로)">${svg('<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>')}</span><span class="rz" id="rz"></span></div>
   <svg id="pad" class="padov" viewBox="0 0 ${PAD_W} ${PAD_H}" fill="none" stroke-linecap="round" stroke-linejoin="round" hidden></svg></div>
  <div class="ctl">
- <p class="muted hint" id="hint">글을 입력하고 ✥로 위치, ●로 크기를 조정하세요. 작성자는 표시되지 않아요.</p>
- <div class="row top"><div class="seg tabs"><button class="sub fb on" data-mode="text">글</button><button class="sub fb" data-mode="draw">그림</button></div><button id="send">종이에 붙이기</button></div>
+ <p class="muted hint" id="hint">글을 입력하고 상자의 손잡이로 위치, 크기, 기울기를 조정하세요. 작성자는 표시되지 않아요.</p>
+ <div class="row top"><div class="seg tabs"><button class="sub fb on" data-mode="text">글</button><button class="sub fb" data-mode="draw">그림</button></div><button id="send">결정</button></div>
  <div class="row"><b>색</b>${TCOLORS.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
- <div class="row" id="fontrow"><b>글씨체</b>${Object.keys(FONTS).map(k=>`<button class="sub fb" data-f="${k}" style="font-family:${FONTS[k]}">${FONT_NAMES[k]}</button>`).join('')}
-  <span class="rotw" id="rotrow"><b>기울기</b><input type="range" id="rot" min="-20" max="20" value="0"></span></div>
+ <div class="hsv" id="hsv"><div class="sv" id="sv"><i id="svk"></i></div><div class="hue" id="hue"><i id="huek"></i></div></div>
+ <div class="row cpick"><button type="button" class="cprev" id="cprev" title="색 고르기" aria-label="색 고르기"></button><input id="hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="색 코드 (#RRGGBB)" placeholder="#RRGGBB">
+  <span id="fontrow"><b class="fl">글씨체</b><select id="font" aria-label="글씨체">${Object.keys(FONTS).map(k=>`<option value="${k}" style="font-family:${FONTS[k]}">${FONT_NAMES[k]}</option>`).join('')}</select></span></div>
  <div id="padwrap" hidden>
   <div class="row"><b>굵기</b>${BRUSH.map((b,i)=>`<button class="sub bb" data-b="${b}"><i style="width:${[3,6,10,15][i]}px;height:${[3,6,10,15][i]}px"></i></button>`).join('')}
   <button class="sub ib" id="undo" style="margin-left:auto" title="되돌리기 (Ctrl+Z)">↶</button><button class="sub ib" id="redo" title="다시하기 (Ctrl+Shift+Z, Ctrl+Y)">↷</button><button class="sub ib" id="clr">지우기</button></div>
   <div id="dsz"></div></div>
  </div></div>`;
  bindCopy(slug);
+ let hsv={h:0,s:0,v:0},hsvColor=null;
+ const drawHsv=c=>{$('#sv').style.background=`linear-gradient(transparent,#000),linear-gradient(90deg,#fff,hsl(${hsv.h} 100% 50%))`;
+  $('#svk').style.cssText=`left:${hsv.s*100}%;top:${(1-hsv.v)*100}%;background:${c}`;$('#huek').style.left=hsv.h/3.6+'%';$('#cprev').style.background=c};
  const pg=$('#paper'),eb=$('#eb'),tx=$('#tx'),padEl=$('#pad');
- const apply=()=>{eb.style.cssText=msgStyle(st);tx.style.minHeight='1.2em';
+ // 글 상자는 포토샵의 포인트 텍스트처럼 글자 길이에 맞춰 늘고 줄며, 줄은 엔터로만 바뀜
+ const apply=()=>{eb.style.cssText=msgStyle(st)+';width:max-content;white-space:pre';tx.style.minHeight='1.2em';
   const cur=mode==='draw'?brush.c:st.color;
   document.querySelectorAll('.sw').forEach(s=>s.classList.toggle('on',s.dataset.c===cur));
-  document.querySelectorAll('[data-f]').forEach(s=>s.classList.toggle('on',s.dataset.f===st.font));
+  if(cur!==hsvColor){hsv=toHsv(cur,hsv.h);hsvColor=cur}drawHsv(cur);if(document.activeElement!==$('#hex'))$('#hex').value=cur.toUpperCase();
+  const fsel=$('#font');fsel.value=st.font;fsel.style.fontFamily=FONTS[st.font];
   document.querySelectorAll('[data-b]').forEach(s=>s.classList.toggle('on',+s.dataset.b===brush.s));
   document.querySelectorAll('[data-mode]').forEach(s=>s.classList.toggle('on',s.dataset.mode===mode))};
  apply();
@@ -160,15 +182,37 @@ async function paper(slug,tid){
   const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up)};
   el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up)});
  const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
- drag($('#gr'),(s,dx,dy)=>{st.x=cl(s.x+dx,0,100-st.w);st.y=cl(s.y+dy,0,92)});
- drag($('#rz'),(s,dx)=>{const w=cl(s.w+dx,12,100-s.x);st.w=w;st.fs=cl(s.fs*w/s.w,2,14)});
+ drag($('#gr'),(s,dx,dy)=>{st.x=cl(s.x+dx,0,95);st.y=cl(s.y+dy,0,92)});
+ // 크기: 모서리 손잡이를 끌면 글자 전체가 비율대로 커지고 작아짐 (상자 기울기 방향으로 계산)
+ const rz=$('#rz');
+ rz.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();rz.setPointerCapture(e.pointerId);
+  const W0=eb.offsetWidth,H0=eb.offsetHeight,fs0=st.fs,x0=e.clientX,y0=e.clientY,a=st.rot*Math.PI/180,L0=Math.hypot(W0,H0);
+  const ux=(W0*Math.cos(a)-H0*Math.sin(a))/L0,uy=(W0*Math.sin(a)+H0*Math.cos(a))/L0;
+  const mv=ev=>{const d=(ev.clientX-x0)*ux+(ev.clientY-y0)*uy;st.fs=cl(fs0*(L0+d)/L0,2,14);apply()};
+  const up=()=>{rz.removeEventListener('pointermove',mv);rz.removeEventListener('pointerup',up)};
+  rz.addEventListener('pointermove',mv);rz.addEventListener('pointerup',up)});
  document.querySelectorAll('.sw').forEach(s=>s.onclick=()=>{if(mode==='draw')brush.c=s.dataset.c;else st.color=s.dataset.c;apply()});
- document.querySelectorAll('[data-f]').forEach(s=>s.onclick=()=>{st.font=s.dataset.f;apply()});
+ // 직접 고른 색: 색상 선택 창이나 #RRGGBB 입력 (그림 모드면 붓 색)
+ const setColor=c=>{c=c.toLowerCase();if(mode==='draw')brush.c=c;else st.color=c;apply()};
+ // HSV 박스: 네모에서 채도(가로)·명도(세로), 막대에서 색상
+ const pick=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);
+  const go=ev=>{const r=el.getBoundingClientRect();fn(cl((ev.clientX-r.left)/r.width,0,1),cl((ev.clientY-r.top)/r.height,0,1))};
+  go(e);const up=()=>{el.removeEventListener('pointermove',go);el.removeEventListener('pointerup',up)};
+  el.addEventListener('pointermove',go);el.addEventListener('pointerup',up)});
+ const fromHsv=()=>{hsvColor=hsvHex(hsv);setColor(hsvColor)};
+ pick($('#sv'),(x,y)=>{hsv.s=x;hsv.v=1-y;fromHsv()});
+ pick($('#hue'),x=>{hsv.h=x*360;fromHsv()});
+ // 휴대폰에서는 미리보기 네모를 누르면 HSV 박스가 위로 열림
+ $('#cprev').onclick=()=>$('#hsv').classList.toggle('open');
+ document.onpointerdown=e=>{const h=$('#hsv');if(h&&h.classList.contains('open')&&!e.target.closest('#hsv,#cprev'))h.classList.remove('open')};
+ $('#hex').oninput=e=>{let v=e.target.value.trim();if(v&&v[0]!=='#')v='#'+v;if(/^#[0-9a-fA-F]{6}$/.test(v))setColor(v)};
+ $('#hex').onblur=()=>apply();
+ $('#font').onchange=e=>{st.font=e.target.value;apply()};
  document.querySelectorAll('[data-b]').forEach(s=>s.onclick=()=>{brush.s=+s.dataset.b;apply()});
  // 글 / 그림 전환
  const setMode=m=>{mode=m;const d=m==='draw';eb.hidden=d;padEl.toggleAttribute('hidden',!d);pg.classList.toggle('drawing',d);
-  $('#padwrap').hidden=!d;$('#fontrow').hidden=d;$('#rotrow').hidden=d;
-  $('#hint').textContent=d?'종이 위에 바로 그리세요. 작성자는 표시되지 않아요.':'글을 입력하고 ✥로 위치, ●로 크기를 조정하세요. 작성자는 표시되지 않아요.';apply()};
+  $('#padwrap').hidden=!d;$('#fontrow').hidden=d;
+  $('#hint').textContent=d?'종이 위에 바로 그리세요. 작성자는 표시되지 않아요.':'글을 입력하고 상자의 손잡이로 위치, 크기, 기울기를 조정하세요. 작성자는 표시되지 않아요.';apply()};
  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
  // 종이 위에 바로 그리기: 손가락·펜·마우스 모두 pointer 이벤트로 처리
  // 저장할 그림 = 그린 부분을 감싸는 상자만큼 잘라낸 것. 상자의 위치·크기가 메시지의 x,y,w가 됨
@@ -207,7 +251,15 @@ async function paper(slug,tid){
   if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}
   else if((k==='z'&&e.shiftKey)||(k==='y'&&!e.shiftKey)){e.preventDefault();redo()}};
  refresh();
- $('#rot').oninput=e=>{st.rot=+e.target.value;apply()};
+ // 기울기: 글 상자 오른쪽 위 손잡이를 돌림. 상자 왼쪽 위 모서리를 중심으로, 각도 제한 없음 (-180~180으로 저장)
+ const rt=$('#rt');
+ rt.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();rt.setPointerCapture(e.pointerId);
+  const r=pg.getBoundingClientRect(),cx=r.left+st.x/100*r.width,cy=r.top+st.y/100*r.height,r0=st.rot;
+  const ang=ev=>Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI,a0=ang(e);
+  const mv=ev=>{st.rot=Math.round((((r0+ang(ev)-a0)%360)+540)%360-180);apply()};
+  const up=()=>{rt.removeEventListener('pointermove',mv);rt.removeEventListener('pointerup',up)};
+  rt.addEventListener('pointermove',mv);rt.addEventListener('pointerup',up)});
+ rt.addEventListener('dblclick',()=>{st.rot=0;apply()});
  tx.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData.getData('text/plain')||'').slice(0,500))});
  tx.addEventListener('input',()=>{if(tx.innerText.length>500)tx.innerText=tx.innerText.slice(0,500)});
  $('#send').onclick=async()=>{let call;
@@ -215,6 +267,7 @@ async function paper(slug,tid){
    if(padSize()>DRAW_MAX)return alert('그림이 너무 커요. 획을 조금 줄여 주세요 (최대 100KB)');
    const c=crop();call=['add_paper_drawing',{p_target:tid,p_drawing:c.d,p_x:c.x,p_y:c.y,p_w:c.w,p_rot:0}]}
   else{const content=tx.innerText.trim();if(!content)return alert('내용을 입력하세요');
+   st.w=Math.min(100,tx.offsetWidth/pg.clientWidth*100+1);  // 저장된 글이 엔터 말고는 줄바꿈되지 않도록 실제 글자 폭 + 여유
    call=['add_paper_message',{p_target:tid,p_content:content,p_x:st.x,p_y:st.y,p_w:st.w,p_fs:st.fs,p_rot:st.rot,p_color:st.color,p_font:st.font}]}
   $('#send').disabled=true;
   const{error}=await sb.rpc(...call);
@@ -233,11 +286,13 @@ async function admin(slug){
  <div class="card"><h2 style="margin:0">관리 · ${esc(g.title)}</h2></div>
  <div class="card"><h3>공개 설정</h3><p class="muted">${g.is_public?'공개 그룹: 목록에 노출되고 링크 없이도 찾을 수 있어요.':'링크 전용 그룹: 링크를 아는 사람만 들어올 수 있어요.'}</p>
   <button id="tg">${g.is_public?'링크 전용으로 바꾸기':'공개로 바꾸기'}</button></div>
- <div class="card"><h3>대상 추가</h3><input id="tn" placeholder="이름"><textarea id="td" placeholder="설명"></textarea><input id="tp" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><button id="ta">추가</button></div>
+ <div class="card"><h3>대상 추가</h3><input id="tn" placeholder="이름"><input id="tt" placeholder="소그룹 (선택, 예: 소속·팀)" maxlength="30" list="teamlist"><textarea id="td" placeholder="설명"></textarea><input id="tp" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><button id="ta">추가</button></div>
+ <datalist id="teamlist">${teamsOf(data.targets).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  <h3>대상 관리</h3>`;
- for(const t of data.targets){
+ const list=[...data.targets].sort((a,b)=>byName((a.team||'').trim()||'\uffff',(b.team||'').trim()||'\uffff')||byName(a.name,b.name));
+ for(const t of list){
   h+=`<div class="card"><div class="t">${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
-  <div style="flex:1"><b>${esc(t.name)}</b><div class="muted">${esc(t.description)} · 메시지 ${t.messages.length}개</div>
+  <div style="flex:1"><b>${esc(t.name)}</b>${(t.team||'').trim()?` <span class="badge">${esc(t.team)}</span>`:''}<div class="muted">${esc(t.description)} · 메시지 ${t.messages.length}개</div>
   <div class="row" style="margin-top:6px"><button class="sub small" data-edit="${t.id}">수정</button><button class="del" data-dt="${t.id}">삭제</button>
   <a href="#/g/${esc(slug)}/t/${t.id}">종이 보기</a></div></div></div>
   <details><summary>메시지 ${t.messages.length}개 (익명, 삭제만 가능)</summary>
@@ -252,15 +307,22 @@ async function admin(slug){
   if(f){if(!PHOTO_TYPES.includes(f.type))return alert('JPG, PNG, WEBP, GIF 사진만 올릴 수 있어요');
    const img=await shrinkPhoto(f);if(img.size>PHOTO_MAX)return alert('사진은 5MB 이하만 올릴 수 있어요');
    const p=`${user.id}/${Date.now()}-${img.name.replace(/[^\w.]/g,'_')}`;const{error}=await sb.storage.from('photos').upload(p,img);if(error)return alert(error.message);photo_url=sb.storage.from('photos').getPublicUrl(p).data.publicUrl}
-  const{error}=await sb.from('targets').insert({group_id:g.id,name,description:$('#td').value,photo_url});if(error)return alert(error.message);admin(slug)};
+  const{error}=await sb.from('targets').insert({group_id:g.id,name,description:$('#td').value,photo_url,...teamField($('#tt').value)});if(error)return alert(error.message);admin(slug)};
  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=async()=>{const t=data.targets.find(x=>x.id===b.dataset.edit);
   const name=prompt('이름',t.name);if(name===null)return;const description=prompt('설명',t.description||'');if(description===null)return;
-  const{error}=await sb.from('targets').update({name:name.trim()||t.name,description}).eq('id',t.id);if(error)return alert(error.message);admin(slug)});
+  const team=prompt('소그룹 (비우면 소그룹 없음)',t.team||'');if(team===null)return;
+  const{error}=await sb.from('targets').update({name:name.trim()||t.name,description,...teamField(team,t.team)}).eq('id',t.id);if(error)return alert(error.message);admin(slug)});
  document.querySelectorAll('[data-dt]').forEach(b=>b.onclick=async()=>{if(!confirm('대상과 모든 메시지를 삭제할까요?'))return;
   const t=data.targets.find(x=>x.id===b.dataset.dt);const{error}=await sb.from('targets').delete().eq('id',b.dataset.dt);if(error)return alert(error.message);
   const path=photoPath(t&&t.photo_url);if(path)await sb.storage.from('photos').remove([path]);admin(slug)});
  document.querySelectorAll('[data-dm]').forEach(b=>b.onclick=async()=>{if(!confirm('이 메시지를 삭제할까요?'))return;await sb.from('messages').delete().eq('id',b.dataset.dm);admin(slug)});
 }
+// 색 변환: #RRGGBB <-> HSV (h 0~360, s·v 0~1). 회색처럼 색상이 없는 색은 원래 h를 유지
+function toHsv(c,h0=0){const n=parseInt(c.slice(1),16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),d=mx-Math.min(r,g,b);
+ let h=h0;if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h=(h*60+360)%360}
+ return{h,s:mx?d/mx:0,v:mx}}
+function hsvHex({h,s,v}){const f=k=>{const x=(k+h/60)%6;return v-v*s*Math.max(0,Math.min(x,4-x,1))};
+ return '#'+[f(5),f(3),f(1)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
 // 사진 제한 (migrate3.sql의 버킷 설정과 같게 유지)
 const PHOTO_TYPES=['image/jpeg','image/png','image/webp','image/gif'],PHOTO_MAX=5*1024*1024;
 // 휴대폰 사진처럼 큰 사진은 긴 변 1280px WEBP로 줄여서 올림 (GIF는 움직임이 사라지지 않게 그대로)
