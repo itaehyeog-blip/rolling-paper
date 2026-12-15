@@ -110,8 +110,8 @@ async function board(slug){
  const ts=[...data.targets].sort((a,b)=>a.name.localeCompare(b.name,'ko'));
  app.innerHTML=`<div class="bwrap"><aside class="bside">
   <div class="bnav"><a class="back" href="#/" aria-label="홈으로">←</a><span class="sp"></span>${copyBtnHtml()}${own?`<a class="icb" href="#/g/${esc(slug)}/admin" title="관리" aria-label="관리">${ICON.gear}</a>`:''}</div>
-  <h2>${esc(g.title)}</h2>${g.description?`<p class="bdesc">${esc(g.description)}</p>`:''}
-  ${ts.length?`<input id="q" type="search" placeholder="이름 검색" autocomplete="off">`:''}</aside>
+  ${ts.length?`<input id="q" type="search" placeholder="이름 검색" autocomplete="off">`:''}
+  <h2>${esc(g.title)}</h2>${g.description?`<p class="bdesc">${esc(g.description)}</p>`:''}</aside>
  <div><div class="tgrid">${ts.map(t=>`<a class="tcard" href="#/g/${esc(slug)}/t/${t.id}" data-q="${esc((t.name+' '+(t.description||'')).toLowerCase())}">
    ${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
    <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span></a>`).join('')}</div>
