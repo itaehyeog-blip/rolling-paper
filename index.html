@@ -116,8 +116,9 @@ details summary{cursor:pointer;margin-top:10px;color:var(--muted)}
  .phead{width:calc(var(--pw) + var(--side) + 16px);max-width:100%;margin:0 auto 12px}
  .pwrap{grid-template-columns:var(--side) var(--pw);justify-content:center;align-items:stretch}
  .pbox{max-width:none;grid-column:2;grid-row:1}.pwrap>.ctl{grid-column:1;grid-row:1}
- .ctl{border:0;padding:4px 8px;display:flex;flex-direction:column;gap:14px;max-height:calc(100dvh - 100px);overflow:auto;position:sticky;top:76px}
+ .ctl{height:0;min-height:100%;border:0;padding:4px 8px;display:flex;flex-direction:column;gap:14px;max-height:calc(100dvh - 100px);overflow:auto;position:sticky;top:76px}
  .ctl .hint{font-size:13px;line-height:1.5}
+ .sv{aspect-ratio:auto;height:clamp(90px,calc(100dvh - 610px),260px)}
  .ctl .row{flex-wrap:wrap;overflow:visible}
  .ctl .row>b,#fontrow .fl{display:block;width:100%;font-size:12px;margin-top:6px}.ctl .row>b{margin-top:0}
  .ctl .top{display:contents}.ctl .seg{flex:none}.seg .fb{padding:9px 6px}
