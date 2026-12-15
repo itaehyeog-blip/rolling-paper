@@ -98,8 +98,8 @@ details summary{cursor:pointer;margin-top:10px;color:var(--muted)}
  /* 종이 페이지: 종이를 화면 높이에 맞춰 최대한 크게. --pw = 종이 너비 */
  main:has(.pwrap){max-width:none;--side:320px;--pw:min(calc(100vw - var(--side) - 64px),calc((100dvh - 170px)*1.414))}
  .phead{width:calc(var(--pw) + var(--side) + 16px);max-width:100%;margin:0 auto 12px}
- .pwrap{grid-template-columns:var(--pw) var(--side);justify-content:center;align-items:stretch}
- .paper{max-width:none}
+ .pwrap{grid-template-columns:var(--side) var(--pw);justify-content:center;align-items:stretch}
+ .paper{max-width:none;grid-column:2;grid-row:1}.pwrap>.ctl{grid-column:1;grid-row:1}
  .ctl{display:flex;flex-direction:column;gap:14px;max-height:calc(100dvh - 100px);overflow:auto;position:sticky;top:76px}
  .ctl .hint{font-size:13px;line-height:1.5}
  .ctl .row{flex-wrap:wrap;overflow:visible}
