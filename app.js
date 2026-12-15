@@ -163,7 +163,8 @@ async function paper(slug,tid){
  </div></div>`;
  bindCopy(slug);
  const pg=$('#paper'),eb=$('#eb'),tx=$('#tx'),padEl=$('#pad');
- const apply=()=>{eb.style.cssText=msgStyle(st);tx.style.minHeight='1.2em';
+ // 글 상자는 포토샵의 포인트 텍스트처럼 글자 길이에 맞춰 늘고 줄며, 줄은 엔터로만 바뀜
+ const apply=()=>{eb.style.cssText=msgStyle(st)+';width:max-content;white-space:pre';tx.style.minHeight='1.2em';
   const cur=mode==='draw'?brush.c:st.color;
   document.querySelectorAll('.sw').forEach(s=>s.classList.toggle('on',s.dataset.c===cur));
   document.querySelectorAll('[data-f]').forEach(s=>s.classList.toggle('on',s.dataset.f===st.font));
@@ -175,8 +176,15 @@ async function paper(slug,tid){
   const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up)};
   el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up)});
  const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
- drag($('#gr'),(s,dx,dy)=>{st.x=cl(s.x+dx,0,100-st.w);st.y=cl(s.y+dy,0,92)});
- drag($('#rz'),(s,dx)=>{const w=cl(s.w+dx,12,100-s.x);st.w=w;st.fs=cl(s.fs*w/s.w,2,14)});
+ drag($('#gr'),(s,dx,dy)=>{st.x=cl(s.x+dx,0,95);st.y=cl(s.y+dy,0,92)});
+ // 크기: 모서리 손잡이를 끌면 글자 전체가 비율대로 커지고 작아짐 (상자 기울기 방향으로 계산)
+ const rz=$('#rz');
+ rz.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();rz.setPointerCapture(e.pointerId);
+  const W0=eb.offsetWidth,H0=eb.offsetHeight,fs0=st.fs,x0=e.clientX,y0=e.clientY,a=st.rot*Math.PI/180,L0=Math.hypot(W0,H0);
+  const ux=(W0*Math.cos(a)-H0*Math.sin(a))/L0,uy=(W0*Math.sin(a)+H0*Math.cos(a))/L0;
+  const mv=ev=>{const d=(ev.clientX-x0)*ux+(ev.clientY-y0)*uy;st.fs=cl(fs0*(L0+d)/L0,2,14);apply()};
+  const up=()=>{rz.removeEventListener('pointermove',mv);rz.removeEventListener('pointerup',up)};
+  rz.addEventListener('pointermove',mv);rz.addEventListener('pointerup',up)});
  document.querySelectorAll('.sw').forEach(s=>s.onclick=()=>{if(mode==='draw')brush.c=s.dataset.c;else st.color=s.dataset.c;apply()});
  document.querySelectorAll('[data-f]').forEach(s=>s.onclick=()=>{st.font=s.dataset.f;apply()});
  document.querySelectorAll('[data-b]').forEach(s=>s.onclick=()=>{brush.s=+s.dataset.b;apply()});
@@ -238,6 +246,7 @@ async function paper(slug,tid){
    if(padSize()>DRAW_MAX)return alert('그림이 너무 커요. 획을 조금 줄여 주세요 (최대 100KB)');
    const c=crop();call=['add_paper_drawing',{p_target:tid,p_drawing:c.d,p_x:c.x,p_y:c.y,p_w:c.w,p_rot:0}]}
   else{const content=tx.innerText.trim();if(!content)return alert('내용을 입력하세요');
+   st.w=Math.min(100,tx.offsetWidth/pg.clientWidth*100+1);  // 저장된 글이 엔터 말고는 줄바꿈되지 않도록 실제 글자 폭 + 여유
    call=['add_paper_message',{p_target:tid,p_content:content,p_x:st.x,p_y:st.y,p_w:st.w,p_fs:st.fs,p_rot:st.rot,p_color:st.color,p_font:st.font}]}
   $('#send').disabled=true;
   const{error}=await sb.rpc(...call);

@@ -58,8 +58,8 @@ details summary{cursor:pointer;margin-top:10px;color:var(--muted)}
 .pm{position:absolute;white-space:pre-wrap;word-break:break-word;line-height:1.25;transform-origin:top left}
 .pm.faded{opacity:.35;pointer-events:none}
 .pm .x{position:absolute;top:-12px;right:-12px;font-family:system-ui;font-size:12px;line-height:1;padding:3px 6px;border-radius:50%}
-.pm.edit{outline:2px dashed var(--secondary);padding:2px;touch-action:none}
-.pm.edit [contenteditable]{outline:0;min-height:1.2em}
+.pm.edit{outline:2px dashed var(--secondary);outline-offset:3px;touch-action:none}
+.pm.edit [contenteditable]{outline:0;min-height:1.2em;min-width:.5em;white-space:pre}
 .pm.edit [contenteditable]:empty::before{content:attr(data-ph);opacity:.4}
 .grip{position:absolute;left:-2px;top:-28px;background:var(--secondary);color:#fff;font:15px system-ui;padding:3px 10px;border-radius:12px;cursor:move;touch-action:none;user-select:none;box-shadow:0 2px 6px #0003}
 .rt{position:absolute;right:-12px;top:-30px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;background:var(--secondary);color:#fff;border-radius:50%;cursor:grab;touch-action:none;user-select:none;box-shadow:0 2px 6px #0003}.rt svg{width:15px;height:15px}
