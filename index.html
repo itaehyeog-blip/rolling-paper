@@ -120,9 +120,10 @@ dialog::backdrop{background:#0006}dialog h3{margin-top:0}
 .row.end{justify-content:flex-end}
 /* 그룹 페이지 */
 .bside{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-box);padding:16px;margin-bottom:14px}
-.bnav{display:flex;align-items:center;gap:8px;margin-bottom:10px}.bnav .sp{flex:1}
-.bside h2{margin:0 0 6px;word-break:keep-all}.bdesc{margin:0 0 14px;color:var(--muted);line-height:1.5;white-space:pre-wrap;word-break:break-word}
-.bside input{margin:0 0 14px}
+.bhead{display:flex;align-items:flex-start;gap:12px;margin:0 0 14px}
+.bt{flex:1;min-width:0}.bt h2{margin:3px 0 4px;word-break:keep-all}.bdesc{margin:0;color:var(--muted);line-height:1.5;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.bic{display:flex;gap:8px;flex:none}
+.bside input{margin:0}.bside .teams{margin-top:12px}
 .teams{display:flex;flex-direction:column;gap:4px;margin-top:4px}
 .tm{background:transparent;color:var(--ink);text-align:left;font-weight:500;padding:8px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tm:hover{background:var(--soft);filter:none}.tm.on{background:var(--neutral);color:var(--base-100);font-weight:600}
@@ -133,8 +134,9 @@ dialog::backdrop{background:#0006}dialog h3{margin-top:0}
 
 @media (min-width:960px){
  main:has(.bwrap){max-width:none;margin-top:14px;padding:0 16px}
- .bwrap{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start}
- .bside{position:sticky;top:76px;margin:0;min-height:calc(100dvh - 110px);display:flex;flex-direction:column}
+ .bhead{margin-bottom:18px}.bt h2{font-size:26px}
+ .bwrap{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start}.bwrap.noside{display:block}
+ .bside{position:sticky;top:76px;margin:0;min-height:calc(100dvh - 92px);display:flex;flex-direction:column}
  .tgrid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
 }
 [hidden]{display:none!important}

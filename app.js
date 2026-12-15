@@ -118,11 +118,11 @@ async function board(slug){
  const ts=[...data.targets].sort((a,b)=>byName(a.name,b.name));
  const teams=teamsOf(ts),rest=ts.filter(t=>!(t.team||'').trim());
  const secs=teams.length?[...teams.map(n=>({n,ts:ts.filter(t=>(t.team||'').trim()===n)})),...(rest.length?[{n:'',ts:rest}]:[])]:[{n:null,ts}];
- app.innerHTML=`<div class="bwrap"><aside class="bside">
-  <div class="bnav"><a class="back" href="#/" aria-label="홈으로">←</a><span class="sp"></span>${copyBtnHtml()}${own?`<a class="icb" href="#/g/${esc(slug)}/admin" title="관리" aria-label="관리">${ICON.gear}</a>`:''}</div>
-  ${ts.length?`<input id="q" type="search" placeholder="이름 검색" autocomplete="off">`:''}
-  <h2>${esc(g.title)}</h2>${g.description?`<p class="bdesc">${esc(g.description)}</p>`:''}
-  ${teams.length?`<nav class="teams"><button class="tm on" data-tm="*">전체</button>${secs.map((s,i)=>`<button class="tm" data-tm="${i}">${s.n?esc(s.n):'기타'}</button>`).join('')}</nav>`:''}</aside>
+ app.innerHTML=`<div class="bhead"><a class="back" href="#/" aria-label="홈으로">←</a>
+  <div class="bt"><h2>${esc(g.title)}</h2>${g.description?`<p class="bdesc">${esc(g.description)}</p>`:''}</div>
+  <div class="bic">${copyBtnHtml()}${own?`<a class="icb" href="#/g/${esc(slug)}/admin" title="관리" aria-label="관리">${ICON.gear}</a>`:''}</div></div>
+ <div class="bwrap${ts.length?'':' noside'}">${ts.length?`<aside class="bside"><input id="q" type="search" placeholder="이름 검색" autocomplete="off">
+  ${teams.length?`<nav class="teams"><button class="tm on" data-tm="*">전체</button>${secs.map((s,i)=>`<button class="tm" data-tm="${i}">${s.n?esc(s.n):'기타'}</button>`).join('')}</nav>`:''}</aside>`:''}
  <div>${secs.map((s,i)=>`<section class="tsec" data-sec="${i}">${s.n!==null?`<h3 class="th">${s.n?esc(s.n):'기타'}</h3>`:''}<div class="tgrid">${s.ts.map(t=>tcard(slug,t)).join('')}</div></section>`).join('')}
   <p class="muted" id="none" style="text-align:center" ${ts.length?'hidden':''}>${ts.length?'찾는 이름이 없어요.':'아직 대상이 없어요.'}</p></div></div>`;
  bindCopy(slug);
