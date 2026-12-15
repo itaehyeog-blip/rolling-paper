@@ -154,8 +154,7 @@ async function paper(slug,tid){
  let mode='text';const pad={strokes:[]},brush={c:TCOLORS[0],s:6};
  app.innerHTML=`<div class="phead"><a class="back" href="#/g/${esc(slug)}" title="${esc(data.group.title)}" aria-label="${esc(data.group.title)}(으)로 돌아가기">←</a>
  <div class="pt"><h2>${esc(t.name)}에게</h2>${t.description?`<span class="muted">${esc(t.description)}</span>`:''}</div>${copyBtnHtml()}</div>
- <div class="pwrap"><div class="pbox"><div class="pview" id="pv"><div class="paper" id="paper">${paperMsgs(t.messages,own,false,drawings)}
-  ${t.messages.length?'':'<div class="empty">아직 아무도 쓰지 않았어요<br>첫 메시지를 남겨보세요</div>'}
+ <div class="pwrap"><div class="pbox"><div class="pview" id="pv"><div class="paper" id="paper"><div class="pname" style="font-size:${7/K}cqw">${esc(t.name)}</div>${paperMsgs(t.messages,own,false,drawings)}
   <div class="pm edit" id="eb"><span class="grip" id="gr">✥</span><div id="tx" contenteditable="true" data-ph="여기에 마음을 적어주세요"></div><span class="rt" id="rt" title="돌려서 기울이기 (두 번 누르면 바로)">${svg('<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>')}</span><span class="rz" id="rz"></span></div>
   <svg id="pad" class="padov" viewBox="0 0 ${PW} ${PH}" fill="none" stroke-linecap="round" stroke-linejoin="round" hidden></svg></div></div>
   <div class="zoom"><button class="sub" id="zo" title="축소" aria-label="축소">−</button><span id="zv"></span><button class="sub" id="zi" title="확대" aria-label="확대">+</button><button class="sub" id="zf" title="종이 전체 보기">전체</button></div></div>
