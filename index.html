@@ -111,7 +111,8 @@ details summary{cursor:pointer;margin-top:10px;color:var(--muted)}
 @media (min-width:960px){
  main{max-width:1180px}
  /* 종이 페이지: 종이를 화면 높이에 맞춰 최대한 크게. --pw = 종이 너비 */
- main:has(.pwrap){max-width:none;--side:320px;--pw:min(calc(100vw - var(--side) - 64px),calc((100dvh - 170px)*1.414))}
+ main:has(.pwrap),main:has(.bwrap){--side:320px;--pw:min(calc(100vw - var(--side) - 64px),calc((100dvh - 170px)*1.414))}
+ main:has(.pwrap){max-width:none}
  .phead{width:calc(var(--pw) + var(--side) + 16px);max-width:100%;margin:0 auto 12px}
  .pwrap{grid-template-columns:var(--side) var(--pw);justify-content:center;align-items:stretch}
  .pbox{max-width:none;grid-column:2;grid-row:1}.pwrap>.ctl{grid-column:1;grid-row:1}
@@ -122,7 +123,7 @@ details summary{cursor:pointer;margin-top:10px;color:var(--muted)}
  .ctl .top{display:contents}.ctl .seg{flex:none}.seg .fb{padding:9px 6px}
  #send{order:99;margin-top:auto;padding:13px;font-size:16px}
 }
-@media (min-width:1600px){main:has(.pwrap){--side:360px}}
+@media (min-width:1600px){main:has(.pwrap),main:has(.bwrap){--side:360px}}
 /* 메인 */
 .hero{text-align:center;padding:36px 12px 30px}.hero h1{font-size:30px;font-weight:800;letter-spacing:-1px;margin:0 0 8px}
 .hero p{margin:0 auto 18px;max-width:420px;font-size:15px;line-height:1.5}.hero button{padding:12px 22px;font-size:16px}
@@ -149,9 +150,9 @@ body:has(.bwrap){background:#fff}
 .icb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;padding:0;border-radius:50%;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
 
 @media (min-width:960px){
- main:has(.bwrap){max-width:1400px;margin-top:20px}
+ main:has(.bwrap){max-width:calc(var(--pw) + var(--side) + 16px + 28px)}
  .bhead{margin-bottom:18px}.bhead h2{font-size:36px}
- .bwrap{display:grid;grid-template-columns:280px 1fr;gap:32px;align-items:start}
+ .bwrap{display:grid;grid-template-columns:var(--side) 1fr;gap:16px;align-items:start}
  .bside{position:sticky;top:76px;margin:0;min-height:calc(100dvh - 92px);display:flex;flex-direction:column}
  .tgrid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
 }
