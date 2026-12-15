@@ -123,6 +123,12 @@ dialog::backdrop{background:#0006}dialog h3{margin-top:0}
 .bnav{display:flex;align-items:center;gap:8px;margin-bottom:10px}.bnav .sp{flex:1}
 .bside h2{margin:0 0 6px;word-break:keep-all}.bdesc{margin:0 0 14px;color:var(--muted);line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .bside input{margin:0 0 14px}
+.teams{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.tm{background:transparent;color:var(--ink);text-align:left;font-weight:500;padding:8px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm:hover{background:var(--soft);filter:none}.tm.on{background:var(--neutral);color:var(--base-100);font-weight:600}
+.tsec+.tsec{margin-top:22px}.th{margin:0 0 10px;font-size:17px}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--soft-ink);vertical-align:2px}
+@media (max-width:959px){.teams{flex-direction:row;overflow-x:auto;scrollbar-width:none;margin:0 -16px -4px;padding:0 16px 4px}.teams::-webkit-scrollbar{display:none}.tm{flex:none;border-radius:99px;padding:6px 14px;background:var(--soft)}}
 .icb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;padding:0;border-radius:50%;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
 
 @media (min-width:960px){

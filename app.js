@@ -103,22 +103,37 @@ const ICON={link:svg('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7
 function copyBtnHtml(){return `<button class="icb" id="cp" title="링크 복사" aria-label="링크 복사">${ICON.link}</button>`}
 function bindCopy(slug){const b=$('#cp');if(b)b.onclick=()=>{navigator.clipboard.writeText(linkOf(slug));alert('링크를 복사했어요')}}
 
-// 1) 그룹 페이지: 왼쪽 박스(이름·설명·검색) + 대상 카드 (누구나). 대상은 항상 가나다순
+// 1) 그룹 페이지: 왼쪽 박스(검색·이름·설명·소그룹) + 대상 카드 (누구나). 대상은 항상 가나다순
+// 소그룹이 있으면 소그룹별 제목 아래 모아 보여주고, 왼쪽 박스에서 소그룹 하나만 골라 볼 수 있어요
+// 소그룹 값은 바뀔 때만 보냄 (migrate5.sql 실행 전에도 다른 기능은 그대로 쓰이게)
+const teamField=(v,old='')=>{v=String(v||'').trim().slice(0,30);return v===(old||'').trim()?{}:{team:v}};
+const byName=(a,b)=>a.localeCompare(b,'ko');
+const teamsOf=ts=>[...new Set(ts.map(t=>(t.team||'').trim()).filter(Boolean))].sort(byName);
+const tcard=(slug,t)=>`<a class="tcard" href="#/g/${esc(slug)}/t/${t.id}" data-q="${esc((t.name+' '+(t.description||'')).toLowerCase())}">
+   ${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
+   <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span></a>`;
 async function board(slug){
  const data=await loadGroup(slug);if(!data)return;
  const g=data.group,own=data.is_owner;
- const ts=[...data.targets].sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+ const ts=[...data.targets].sort((a,b)=>byName(a.name,b.name));
+ const teams=teamsOf(ts),rest=ts.filter(t=>!(t.team||'').trim());
+ const secs=teams.length?[...teams.map(n=>({n,ts:ts.filter(t=>(t.team||'').trim()===n)})),...(rest.length?[{n:'',ts:rest}]:[])]:[{n:null,ts}];
  app.innerHTML=`<div class="bwrap"><aside class="bside">
   <div class="bnav"><a class="back" href="#/" aria-label="홈으로">←</a><span class="sp"></span>${copyBtnHtml()}${own?`<a class="icb" href="#/g/${esc(slug)}/admin" title="관리" aria-label="관리">${ICON.gear}</a>`:''}</div>
   ${ts.length?`<input id="q" type="search" placeholder="이름 검색" autocomplete="off">`:''}
-  <h2>${esc(g.title)}</h2>${g.description?`<p class="bdesc">${esc(g.description)}</p>`:''}</aside>
- <div><div class="tgrid">${ts.map(t=>`<a class="tcard" href="#/g/${esc(slug)}/t/${t.id}" data-q="${esc((t.name+' '+(t.description||'')).toLowerCase())}">
-   ${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
-   <b>${esc(t.name)}</b><span class="muted">${esc(t.description)}</span></a>`).join('')}</div>
+  <h2>${esc(g.title)}</h2>${g.description?`<p class="bdesc">${esc(g.description)}</p>`:''}
+  ${teams.length?`<nav class="teams"><button class="tm on" data-tm="*">전체</button>${secs.map((s,i)=>`<button class="tm" data-tm="${i}">${s.n?esc(s.n):'기타'}</button>`).join('')}</nav>`:''}</aside>
+ <div>${secs.map((s,i)=>`<section class="tsec" data-sec="${i}">${s.n!==null?`<h3 class="th">${s.n?esc(s.n):'기타'}</h3>`:''}<div class="tgrid">${s.ts.map(t=>tcard(slug,t)).join('')}</div></section>`).join('')}
   <p class="muted" id="none" style="text-align:center" ${ts.length?'hidden':''}>${ts.length?'찾는 이름이 없어요.':'아직 대상이 없어요.'}</p></div></div>`;
  bindCopy(slug);
- const q=$('#q');if(q)q.oninput=()=>{const v=q.value.trim().toLowerCase();let n=0;
-  document.querySelectorAll('.tcard').forEach(c=>{const ok=!v||c.dataset.q.includes(v);c.hidden=!ok;n+=ok});$('#none').hidden=n>0}}
+ let pick='*';const q=$('#q');
+ const filter=()=>{const v=(q?.value||'').trim().toLowerCase();let n=0;
+  document.querySelectorAll('.tsec').forEach(sec=>{let k=0;const on=pick==='*'||pick===sec.dataset.sec;
+   sec.querySelectorAll('.tcard').forEach(c=>{const ok=on&&(!v||c.dataset.q.includes(v));c.hidden=!ok;k+=ok});sec.hidden=!k;n+=k});
+  document.querySelectorAll('.tm').forEach(b=>b.classList.toggle('on',b.dataset.tm===pick));
+  $('#none').hidden=!ts.length||n>0};
+ if(q)q.oninput=filter;
+ document.querySelectorAll('.tm').forEach(b=>b.onclick=()=>{pick=b.dataset.tm;filter()})}
 
 // 2) 롤링페이퍼 페이지: 보기 + 쓰기 (누구나)
 async function paper(slug,tid){
@@ -234,11 +249,13 @@ async function admin(slug){
  <div class="card"><h2 style="margin:0">관리 · ${esc(g.title)}</h2></div>
  <div class="card"><h3>공개 설정</h3><p class="muted">${g.is_public?'공개 그룹: 목록에 노출되고 링크 없이도 찾을 수 있어요.':'링크 전용 그룹: 링크를 아는 사람만 들어올 수 있어요.'}</p>
   <button id="tg">${g.is_public?'링크 전용으로 바꾸기':'공개로 바꾸기'}</button></div>
- <div class="card"><h3>대상 추가</h3><input id="tn" placeholder="이름"><textarea id="td" placeholder="설명"></textarea><input id="tp" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><button id="ta">추가</button></div>
+ <div class="card"><h3>대상 추가</h3><input id="tn" placeholder="이름"><input id="tt" placeholder="소그룹 (선택, 예: 소속·팀)" maxlength="30" list="teamlist"><textarea id="td" placeholder="설명"></textarea><input id="tp" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><button id="ta">추가</button></div>
+ <datalist id="teamlist">${teamsOf(data.targets).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  <h3>대상 관리</h3>`;
- for(const t of data.targets){
+ const list=[...data.targets].sort((a,b)=>byName((a.team||'').trim()||'\uffff',(b.team||'').trim()||'\uffff')||byName(a.name,b.name));
+ for(const t of list){
   h+=`<div class="card"><div class="t">${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
-  <div style="flex:1"><b>${esc(t.name)}</b><div class="muted">${esc(t.description)} · 메시지 ${t.messages.length}개</div>
+  <div style="flex:1"><b>${esc(t.name)}</b>${(t.team||'').trim()?` <span class="badge">${esc(t.team)}</span>`:''}<div class="muted">${esc(t.description)} · 메시지 ${t.messages.length}개</div>
   <div class="row" style="margin-top:6px"><button class="sub small" data-edit="${t.id}">수정</button><button class="del" data-dt="${t.id}">삭제</button>
   <a href="#/g/${esc(slug)}/t/${t.id}">종이 보기</a></div></div></div>
   <details><summary>메시지 ${t.messages.length}개 (익명, 삭제만 가능)</summary>
@@ -253,10 +270,11 @@ async function admin(slug){
   if(f){if(!PHOTO_TYPES.includes(f.type))return alert('JPG, PNG, WEBP, GIF 사진만 올릴 수 있어요');
    const img=await shrinkPhoto(f);if(img.size>PHOTO_MAX)return alert('사진은 5MB 이하만 올릴 수 있어요');
    const p=`${user.id}/${Date.now()}-${img.name.replace(/[^\w.]/g,'_')}`;const{error}=await sb.storage.from('photos').upload(p,img);if(error)return alert(error.message);photo_url=sb.storage.from('photos').getPublicUrl(p).data.publicUrl}
-  const{error}=await sb.from('targets').insert({group_id:g.id,name,description:$('#td').value,photo_url});if(error)return alert(error.message);admin(slug)};
+  const{error}=await sb.from('targets').insert({group_id:g.id,name,description:$('#td').value,photo_url,...teamField($('#tt').value)});if(error)return alert(error.message);admin(slug)};
  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=async()=>{const t=data.targets.find(x=>x.id===b.dataset.edit);
   const name=prompt('이름',t.name);if(name===null)return;const description=prompt('설명',t.description||'');if(description===null)return;
-  const{error}=await sb.from('targets').update({name:name.trim()||t.name,description}).eq('id',t.id);if(error)return alert(error.message);admin(slug)});
+  const team=prompt('소그룹 (비우면 소그룹 없음)',t.team||'');if(team===null)return;
+  const{error}=await sb.from('targets').update({name:name.trim()||t.name,description,...teamField(team,t.team)}).eq('id',t.id);if(error)return alert(error.message);admin(slug)});
  document.querySelectorAll('[data-dt]').forEach(b=>b.onclick=async()=>{if(!confirm('대상과 모든 메시지를 삭제할까요?'))return;
   const t=data.targets.find(x=>x.id===b.dataset.dt);const{error}=await sb.from('targets').delete().eq('id',b.dataset.dt);if(error)return alert(error.message);
   const path=photoPath(t&&t.photo_url);if(path)await sb.storage.from('photos').remove([path]);admin(slug)});

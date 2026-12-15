@@ -1,0 +1,17 @@
+-- 소그룹: 그룹 안에서 대상을 나누는 이름표 (예: 소속, 반, 팀). 비워 두면 소그룹 없음
+-- migrate4.sql 다음에 Supabase SQL Editor에서 실행
+alter table targets add column if not exists team text not null default ''
+  check (char_length(team) <= 30);
+
+-- get_board에 team 추가 (나머지는 migrate4와 같음)
+create or replace function get_board(p_slug text) returns jsonb
+language sql security definer set search_path=public as $$
+ select jsonb_build_object(
+  'group', to_jsonb(g) - 'owner_id',
+  'is_owner', g.owner_id = auth.uid(),
+  'targets', coalesce((select jsonb_agg(jsonb_build_object('id',t.id,'name',t.name,'description',t.description,'photo_url',t.photo_url,'team',t.team,
+     'messages', coalesce((select jsonb_agg(jsonb_build_object('id',m.id,'kind',m.kind,'content',m.content,'color',m.color,'created_at',m.created_at,
+        'x',m.x,'y',m.y,'w',m.w,'fs',m.fs,'rot',m.rot,'font',m.font) order by m.created_at) from messages m where m.target_id=t.id),'[]'::jsonb)
+   ) order by t.created_at) from targets t where t.group_id=g.id),'[]'::jsonb))
+ from groups g where g.slug=p_slug $$;
+grant execute on function get_board(text) to anon, authenticated;
