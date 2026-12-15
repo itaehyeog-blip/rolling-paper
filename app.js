@@ -149,14 +149,13 @@ async function paper(slug,tid){
  <div class="pt"><h2>${esc(t.name)}에게</h2>${t.description?`<span class="muted">${esc(t.description)}</span>`:''}</div>${copyBtnHtml()}</div>
  <div class="pwrap"><div class="paper" id="paper">${paperMsgs(t.messages,own,false,drawings)}
   ${t.messages.length?'':'<div class="empty">아직 아무도 쓰지 않았어요<br>첫 메시지를 남겨보세요</div>'}
-  <div class="pm edit" id="eb"><span class="grip" id="gr">✥</span><div id="tx" contenteditable="true" data-ph="여기에 마음을 적어주세요"></div><span class="rz" id="rz"></span></div>
+  <div class="pm edit" id="eb"><span class="grip" id="gr">✥</span><div id="tx" contenteditable="true" data-ph="여기에 마음을 적어주세요"></div><span class="rt" id="rt" title="돌려서 기울이기 (두 번 누르면 바로)">${svg('<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>')}</span><span class="rz" id="rz"></span></div>
   <svg id="pad" class="padov" viewBox="0 0 ${PAD_W} ${PAD_H}" fill="none" stroke-linecap="round" stroke-linejoin="round" hidden></svg></div>
  <div class="ctl">
- <p class="muted hint" id="hint">글을 입력하고 ✥로 위치, ●로 크기를 조정하세요. 작성자는 표시되지 않아요.</p>
+ <p class="muted hint" id="hint">글을 입력하고 상자의 손잡이로 위치, 크기, 기울기를 조정하세요. 작성자는 표시되지 않아요.</p>
  <div class="row top"><div class="seg tabs"><button class="sub fb on" data-mode="text">글</button><button class="sub fb" data-mode="draw">그림</button></div><button id="send">종이에 붙이기</button></div>
  <div class="row"><b>색</b>${TCOLORS.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
- <div class="row" id="fontrow"><b>글씨체</b>${Object.keys(FONTS).map(k=>`<button class="sub fb" data-f="${k}" style="font-family:${FONTS[k]}">${FONT_NAMES[k]}</button>`).join('')}
-  <span class="rotw" id="rotrow"><b>기울기</b><input type="range" id="rot" min="-20" max="20" value="0"></span></div>
+ <div class="row" id="fontrow"><b>글씨체</b>${Object.keys(FONTS).map(k=>`<button class="sub fb" data-f="${k}" style="font-family:${FONTS[k]}">${FONT_NAMES[k]}</button>`).join('')}</div>
  <div id="padwrap" hidden>
   <div class="row"><b>굵기</b>${BRUSH.map((b,i)=>`<button class="sub bb" data-b="${b}"><i style="width:${[3,6,10,15][i]}px;height:${[3,6,10,15][i]}px"></i></button>`).join('')}
   <button class="sub ib" id="undo" style="margin-left:auto" title="되돌리기 (Ctrl+Z)">↶</button><button class="sub ib" id="redo" title="다시하기 (Ctrl+Shift+Z, Ctrl+Y)">↷</button><button class="sub ib" id="clr">지우기</button></div>
@@ -183,8 +182,8 @@ async function paper(slug,tid){
  document.querySelectorAll('[data-b]').forEach(s=>s.onclick=()=>{brush.s=+s.dataset.b;apply()});
  // 글 / 그림 전환
  const setMode=m=>{mode=m;const d=m==='draw';eb.hidden=d;padEl.toggleAttribute('hidden',!d);pg.classList.toggle('drawing',d);
-  $('#padwrap').hidden=!d;$('#fontrow').hidden=d;$('#rotrow').hidden=d;
-  $('#hint').textContent=d?'종이 위에 바로 그리세요. 작성자는 표시되지 않아요.':'글을 입력하고 ✥로 위치, ●로 크기를 조정하세요. 작성자는 표시되지 않아요.';apply()};
+  $('#padwrap').hidden=!d;$('#fontrow').hidden=d;
+  $('#hint').textContent=d?'종이 위에 바로 그리세요. 작성자는 표시되지 않아요.':'글을 입력하고 상자의 손잡이로 위치, 크기, 기울기를 조정하세요. 작성자는 표시되지 않아요.';apply()};
  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
  // 종이 위에 바로 그리기: 손가락·펜·마우스 모두 pointer 이벤트로 처리
  // 저장할 그림 = 그린 부분을 감싸는 상자만큼 잘라낸 것. 상자의 위치·크기가 메시지의 x,y,w가 됨
@@ -223,7 +222,15 @@ async function paper(slug,tid){
   if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}
   else if((k==='z'&&e.shiftKey)||(k==='y'&&!e.shiftKey)){e.preventDefault();redo()}};
  refresh();
- $('#rot').oninput=e=>{st.rot=+e.target.value;apply()};
+ // 기울기: 글 상자 오른쪽 위 손잡이를 돌림. 상자 왼쪽 위 모서리를 중심으로 -20~20도
+ const rt=$('#rt');
+ rt.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();rt.setPointerCapture(e.pointerId);
+  const r=pg.getBoundingClientRect(),cx=r.left+st.x/100*r.width,cy=r.top+st.y/100*r.height,r0=st.rot;
+  const ang=ev=>Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI,a0=ang(e);
+  const mv=ev=>{let d=ang(ev)-a0;d=((d+540)%360)-180;st.rot=Math.round(cl(r0+d,-20,20));apply()};
+  const up=()=>{rt.removeEventListener('pointermove',mv);rt.removeEventListener('pointerup',up)};
+  rt.addEventListener('pointermove',mv);rt.addEventListener('pointerup',up)});
+ rt.addEventListener('dblclick',()=>{st.rot=0;apply()});
  tx.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData.getData('text/plain')||'').slice(0,500))});
  tx.addEventListener('input',()=>{if(tx.innerText.length>500)tx.innerText=tx.innerText.slice(0,500)});
  $('#send').onclick=async()=>{let call;
