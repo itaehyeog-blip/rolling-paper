@@ -8,10 +8,16 @@ async function init(){const{data}=await sb.auth.getSession();user=data.session?.
  renderAuth();route()}
 function renderAuth(){$('#auth').innerHTML=user?`<a class="nav" href="#/my">내 롤링페이퍼</a><button class="sub small" id="lo" title="${esc(user.email)}">로그아웃</button>`:`<button id="li">로그인 / 가입</button>`;
  $('#lo')&&($('#lo').onclick=()=>sb.auth.signOut());$('#li')&&($('#li').onclick=()=>location.hash='#/login')}
-addEventListener('hashchange',route);
+// 쓰던 글·그림이 있으면 나가기 전에 확인 (뒤로 가기, 다른 페이지로 이동, 새로고침·창 닫기)
+let dirty=null,curHash=location.hash,skipHash=false;
+const LEAVE_MSG='작성 중인 글이나 그림이 사라져요. 나갈까요?';
+addEventListener('hashchange',()=>{if(skipHash){skipHash=false;return}
+ if(dirty&&dirty()&&!confirm(LEAVE_MSG)){skipHash=true;location.hash=curHash;return}
+ route()});
+addEventListener('beforeunload',e=>{if(dirty&&dirty()){e.preventDefault();e.returnValue=''}});
 // 그림 모드 단축키는 종이 페이지가 열려 있을 때만 paper()가 등록한 함수로 처리
 let drawKeys=null;addEventListener('keydown',e=>drawKeys&&drawKeys(e));
-function route(){const h=location.hash||'#/';scrollTo(0,0);
+function route(){const h=location.hash||'#/';scrollTo(0,0);dirty=null;curHash=location.hash;
  let m;
  if(m=h.match(/^#\/g\/([^/]+)\/t\/([^/]+)$/))return paper(decodeURIComponent(m[1]),m[2]);
  if(m=h.match(/^#\/g\/([^/]+)\/admin$/))return admin(decodeURIComponent(m[1]));
@@ -284,6 +290,7 @@ async function paper(slug,tid){
  const redo=()=>{if(pid!==null||!future.length)return;past.push(pad.strokes);pad.strokes=future.pop();refresh()};
  $('#undo').onclick=undo;$('#redo').onclick=redo;
  $('#clr').onclick=()=>{if(pad.strokes.length)commit([])};
+ dirty=()=>document.body.contains(tx)&&(!!tx.innerText.trim()||pad.strokes.length>0);
  drawKeys=e=>{if(mode!=='draw'||!document.body.contains(padEl))return;
   const t=e.target;if(t.closest&&t.closest('input,textarea,select,[contenteditable]'))return;
   if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=e.key.toLowerCase();
