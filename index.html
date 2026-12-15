@@ -53,8 +53,11 @@ details summary{cursor:pointer;margin-top:10px;color:var(--muted)}
 .phead .pt{flex:1;min-width:0}.phead h2{margin:0;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .phead .pt .muted{display:block;margin-top:-2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pwrap{display:grid;gap:16px;justify-items:center}
-.paper{position:relative;container-type:inline-size;aspect-ratio:297/210;width:100%;max-width:860px;overflow:hidden;border-radius:2px;background:#fff;box-shadow:0 1px 2px #0000001a,0 8px 24px #00000024}
-.paper.long .empty{bottom:auto;height:calc(100cqw*210/297)}
+.pbox{position:relative;width:100%;max-width:860px}
+.pview{aspect-ratio:297/210;width:100%;overflow:auto;border-radius:2px;background:#fff;box-shadow:0 1px 2px #0000001a,0 8px 24px #00000024;touch-action:none;overscroll-behavior:contain}
+.paper{position:relative;container-type:inline-size;aspect-ratio:297/210;width:100%;overflow:hidden;background:#fff}
+.zoom{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:2px;padding:3px;background:#fffe;border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 8px #0002;font-size:13px}
+.zoom button{padding:4px 10px;font-size:15px;line-height:1}.zoom span{min-width:46px;text-align:center;font-variant-numeric:tabular-nums}
 .paper .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#aaa;line-height:1.6;font-size:16px}
 .pm{position:absolute;white-space:pre-wrap;word-break:break-word;line-height:1.25;transform-origin:top left}
 .pm.faded{opacity:.35;pointer-events:none}
@@ -66,7 +69,7 @@ details summary{cursor:pointer;margin-top:10px;color:var(--muted)}
 .rt{position:absolute;right:-12px;top:-30px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;background:var(--secondary);color:#fff;border-radius:50%;cursor:grab;touch-action:none;user-select:none;box-shadow:0 2px 6px #0003}.rt svg{width:15px;height:15px}
 .rz{position:absolute;right:-10px;bottom:-10px;width:18px;height:18px;background:var(--secondary);border:2px solid #fff;border-radius:50%;cursor:nwse-resize;touch-action:none;box-shadow:0 1px 4px #0003}
 .padov{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
-.paper.drawing{outline:3px dashed var(--secondary);outline-offset:3px}.paper.drawing .empty{display:none}
+.pbox:has(.paper.drawing) .pview{outline:3px dashed var(--secondary);outline-offset:3px}.paper.drawing .empty{display:none}
 /* 도구 모음 */
 .ctl{display:grid;gap:10px;width:100%;max-width:860px;background:var(--surface);padding:14px;border-radius:var(--r-box);border:1px solid var(--line)}
 .ctl .hint{margin:0;font-size:13px}
@@ -97,7 +100,7 @@ details summary{cursor:pointer;margin-top:10px;color:var(--muted)}
  header a.logo{font-size:19px}
  main{margin-top:12px}
  h2{font-size:21px}
- .paper{width:min(100%,calc((100dvh - var(--panel) - 140px)*1.414));min-width:200px}
+ .pbox{width:min(100%,calc((100dvh - var(--panel) - 140px)*1.414));min-width:200px}
  body:has(.ctl){padding-bottom:calc(var(--panel) + env(safe-area-inset-bottom))}
  .ctl{position:fixed;left:0;right:0;bottom:0;z-index:20;max-width:none;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-radius:var(--r-box) var(--r-box) 0 0;border:0;border-top:1px solid var(--line);box-shadow:0 -4px 16px #0000001a}
  .ctl .hint{font-size:12px;line-height:1.35}
@@ -110,7 +113,7 @@ details summary{cursor:pointer;margin-top:10px;color:var(--muted)}
  main:has(.pwrap){max-width:none;--side:320px;--pw:min(calc(100vw - var(--side) - 64px),calc((100dvh - 170px)*1.414))}
  .phead{width:calc(var(--pw) + var(--side) + 16px);max-width:100%;margin:0 auto 12px}
  .pwrap{grid-template-columns:var(--side) var(--pw);justify-content:center;align-items:stretch}
- .paper{max-width:none;grid-column:2;grid-row:1}.pwrap>.ctl{grid-column:1;grid-row:1}
+ .pbox{max-width:none;grid-column:2;grid-row:1}.pwrap>.ctl{grid-column:1;grid-row:1}
  .ctl{display:flex;flex-direction:column;gap:14px;max-height:calc(100dvh - 100px);overflow:auto;position:sticky;top:76px}
  .ctl .hint{font-size:13px;line-height:1.5}
  .ctl .row{flex-wrap:wrap;overflow:visible}

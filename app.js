@@ -107,9 +107,11 @@ function bindCopy(slug){const b=$('#cp');if(b)b.onclick=()=>{navigator.clipboard
 // 소그룹이 있으면 소그룹별 제목 아래 모아 보여주고, 왼쪽 박스에서 소그룹 하나만 골라 볼 수 있어요
 // 소그룹 값은 바뀔 때만 보냄 (migrate5.sql 실행 전에도 다른 기능은 그대로 쓰이게)
 const teamField=(v,old='')=>{v=String(v||'').trim().slice(0,30);return v===(old||'').trim()?{}:{team:v}};
-const PAGE_OPTS=[1,2,3,5,10,20,50,100,200];
-const pagesOf=t=>Math.min(200,Math.max(1,parseInt(t&&t.pages)||1));
-const pagesSelect=(id,cur=1)=>`<select id="${id}" class="psel">${[...new Set([...PAGE_OPTS,cur])].sort((a,b)=>a-b).map(n=>`<option value="${n}"${n===cur?' selected':''}>A4 ${n}장${n===1?'':' (아래로 이어짐)'}</option>`).join('')}</select>`;
+// 종이 크기: 0=A4, 1=A3, 2=A2 ... 한 단계마다 넓이 2배 (A4 비율 그대로). K = 한 변이 A4의 몇 배인지
+const SIZES=['A4','A3','A2','A1','A0','2A0','4A0','A4 128장 넓이','A4 256장 넓이'];
+const sizeOf=t=>Math.min(SIZES.length-1,Math.max(0,parseInt(t&&t.paper_size)||0));
+const sizeK=t=>Math.SQRT2**sizeOf(t);
+const sizeSelect=(id,cur=0)=>`<select id="${id}" class="psel">${SIZES.map((n,i)=>`<option value="${i}"${i===cur?' selected':''}>${n} (약 ${15*2**i}명)</option>`).join('')}</select>`;
 const byName=(a,b)=>a.localeCompare(b,'ko');
 const teamsOf=ts=>[...new Set(ts.map(t=>(t.team||'').trim()).filter(Boolean))].sort(byName);
 const tcard=(slug,t)=>`<a class="tcard" href="#/g/${esc(slug)}/t/${t.id}" data-q="${esc((t.name+' '+(t.description||'')).toLowerCase())}">
@@ -146,16 +148,17 @@ async function paper(slug,tid){
  const own=data.is_owner;
  let drawings={};
  if(t.messages.some(m=>m.kind==='drawing')){const r=await sb.rpc('get_drawings',{p_slug:slug,p_target:tid});drawings=r.data||{}}
- // 종이 크기: A4 N장을 아래로 이어 붙인 종이. 위치는 전체 높이의 %, 글자 크기는 너비 기준이라 장수와 상관없이 같음
- const N=pagesOf(t),PH=PAD_H*N;
- const st={x:15,y:20/N,w:45,fs:4,rot:0,color:TCOLORS[0],font:'sans'};
+ // 종이 크기: A4 비율 그대로 K배 (A3=√2배 ...). 위치·글자 크기는 종이 기준 %라서 큰 종이에서는 글자를 1/K로 시작
+ const K=sizeK(t),PW=PAD_W*K,PH=PAD_H*K;
+ const st={x:15,y:20,w:45,fs:4/K,rot:0,color:TCOLORS[0],font:'sans'};
  let mode='text';const pad={strokes:[]},brush={c:TCOLORS[0],s:6};
  app.innerHTML=`<div class="phead"><a class="back" href="#/g/${esc(slug)}" title="${esc(data.group.title)}" aria-label="${esc(data.group.title)}(으)로 돌아가기">←</a>
  <div class="pt"><h2>${esc(t.name)}에게</h2>${t.description?`<span class="muted">${esc(t.description)}</span>`:''}</div>${copyBtnHtml()}</div>
- <div class="pwrap"><div class="paper${N>1?' long':''}" id="paper" style="aspect-ratio:297/${210*N};--pages:${N}">${paperMsgs(t.messages,own,false,drawings)}
+ <div class="pwrap"><div class="pbox"><div class="pview" id="pv"><div class="paper" id="paper">${paperMsgs(t.messages,own,false,drawings)}
   ${t.messages.length?'':'<div class="empty">아직 아무도 쓰지 않았어요<br>첫 메시지를 남겨보세요</div>'}
   <div class="pm edit" id="eb"><span class="grip" id="gr">✥</span><div id="tx" contenteditable="true" data-ph="여기에 마음을 적어주세요"></div><span class="rt" id="rt" title="돌려서 기울이기 (두 번 누르면 바로)">${svg('<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>')}</span><span class="rz" id="rz"></span></div>
-  <svg id="pad" class="padov" viewBox="0 0 ${PAD_W} ${PH}" fill="none" stroke-linecap="round" stroke-linejoin="round" hidden></svg></div>
+  <svg id="pad" class="padov" viewBox="0 0 ${PW} ${PH}" fill="none" stroke-linecap="round" stroke-linejoin="round" hidden></svg></div></div>
+  <div class="zoom"><button class="sub" id="zo" title="축소" aria-label="축소">−</button><span id="zv"></span><button class="sub" id="zi" title="확대" aria-label="확대">+</button><button class="sub" id="zf" title="종이 전체 보기">전체</button></div></div>
  <div class="ctl">
  <p class="muted hint" id="hint">글을 입력하고 상자의 손잡이로 위치, 크기, 기울기를 조정하세요. 작성자는 표시되지 않아요.</p>
  <div class="row top"><div class="seg tabs"><button class="sub fb on" data-mode="text">글</button><button class="sub fb" data-mode="draw">그림</button></div><button id="send">결정</button></div>
@@ -172,7 +175,7 @@ async function paper(slug,tid){
  let hsv={h:0,s:0,v:0},hsvColor=null;
  const drawHsv=c=>{$('#sv').style.background=`linear-gradient(transparent,#000),linear-gradient(90deg,#fff,hsl(${hsv.h} 100% 50%))`;
   $('#svk').style.cssText=`left:${hsv.s*100}%;top:${(1-hsv.v)*100}%;background:${c}`;$('#huek').style.left=hsv.h/3.6+'%';$('#cprev').style.background=c};
- const pg=$('#paper'),eb=$('#eb'),tx=$('#tx'),padEl=$('#pad');
+ const pg=$('#paper'),pv=$('#pv'),eb=$('#eb'),tx=$('#tx'),padEl=$('#pad');
  // 글 상자는 포토샵의 포인트 텍스트처럼 글자 길이에 맞춰 늘고 줄며, 줄은 엔터로만 바뀜
  const apply=()=>{eb.style.cssText=msgStyle(st)+';width:max-content;white-space:pre';tx.style.minHeight='1.2em';
   const cur=mode==='draw'?brush.c:st.color;
@@ -187,16 +190,43 @@ async function paper(slug,tid){
   const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up)};
   el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up)});
  const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
- drag($('#gr'),(s,dx,dy)=>{st.x=cl(s.x+dx,0,95);st.y=cl(s.y+dy,0,100-8/N)});
- // 글 모드에서 종이의 빈 곳을 누르면 글 상자가 그 자리로 옴 (긴 종이에서 끌고 내려가지 않아도 되게)
- pg.addEventListener('click',e=>{if(mode!=='text'||e.target.closest('#eb,button'))return;const r=pg.getBoundingClientRect();
-  st.x=cl((e.clientX-r.left)/r.width*100,0,95);st.y=cl((e.clientY-r.top)/r.height*100,0,100-8/N);apply();tx.focus()});
+ drag($('#gr'),(s,dx,dy)=>{st.x=cl(s.x+dx,0,95);st.y=cl(s.y+dy,0,99)});
+ // 확대·축소와 이동: 보기 창(pv) 안에서 종이를 z배로 보여줌. z=1이면 종이 전체가 창에 꼭 맞음
+ let z=1;const ZMAX=Math.max(4,K*3);
+ const setZoom=(nz,ax,ay)=>{nz=cl(nz,1,ZMAX);const r=pv.getBoundingClientRect();ax=ax??r.left+r.width/2;ay=ay??r.top+r.height/2;
+  const fx=(pv.scrollLeft+ax-r.left)/pg.offsetWidth,fy=(pv.scrollTop+ay-r.top)/pg.offsetHeight;
+  z=nz;pg.style.width=z*100+'%';pv.scrollLeft=fx*pg.offsetWidth-(ax-r.left);pv.scrollTop=fy*pg.offsetHeight-(ay-r.top);
+  $('#zv').textContent=Math.round(z/K*100)+'%'};
+ $('#zi').onclick=()=>setZoom(z*1.25);$('#zo').onclick=()=>setZoom(z/1.25);$('#zf').onclick=()=>setZoom(1);
+ pv.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();setZoom(z*Math.exp(-e.deltaY*.002),e.clientX,e.clientY)},{passive:false});
+ // 손가락·마우스: 글 모드에서 한 손가락(마우스) 끌기 = 이동, 그냥 누르기 = 글 상자를 그 자리로. 두 손가락 = 확대·축소 + 이동 (그림 모드에서도)
+ const ptrs=new Map();let gest=null,pinching=false;
+ const gstart=()=>{const ps=[...ptrs.values()];if(ps.length>=2){const[a,b]=ps;gest={two:true,d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,z}}
+  else if(ps.length===1){gest={two:false,x:ps[0].x,y:ps[0].y,sl:pv.scrollLeft,st:pv.scrollTop,moved:false}}else gest=null};
+ pv.addEventListener('pointerdown',e=>{if(e.target.closest('#eb,button,.x'))return;
+  if(mode==='draw'&&e.pointerType!=='touch')return;              // 마우스·펜 그림은 그림판이 처리
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size>=2){pinching=true;cancelStroke()}
+  if(mode==='draw'&&ptrs.size<2)return;                            // 한 손가락 그림은 그림판이 처리
+  pv.setPointerCapture(e.pointerId);gstart()},true);
+ pv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p||!gest)return;p.x=e.clientX;p.y=e.clientY;
+  if(gest.two){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+   setZoom(gest.z*d/gest.d,mx,my);pv.scrollLeft-=mx-gest.mx;pv.scrollTop-=my-gest.my;gest.mx=mx;gest.my=my;gest.z=z;gest.d=d}
+  else{const dx=e.clientX-gest.x,dy=e.clientY-gest.y;if(Math.abs(dx)+Math.abs(dy)>6)gest.moved=true;
+   if(gest.moved){pv.scrollLeft=gest.sl-dx;pv.scrollTop=gest.st-dy}}});
+ const pend=e=>{if(!ptrs.has(e.pointerId))return;const g=gest;ptrs.delete(e.pointerId);
+  if(g&&!g.two&&!g.moved&&mode==='text'&&e.type==='pointerup'){const r=pg.getBoundingClientRect();
+   st.x=cl((e.clientX-r.left)/r.width*100,0,95);st.y=cl((e.clientY-r.top)/r.height*100,0,99);apply();tx.focus()}
+  if(!ptrs.size)pinching=false;gstart();if(gest&&!gest.two&&mode==='draw')gest=null};
+ pv.addEventListener('pointerup',pend);pv.addEventListener('pointercancel',pend);
+ // 처음에는 A4 한 장 넓이를 실제 크기로 보여주고 종이 가운데에서 시작. 글 상자도 보이는 곳에
+ setZoom(K);st.x=(pv.scrollLeft+pv.clientWidth*.15)/pg.offsetWidth*100;st.y=(pv.scrollTop+pv.clientHeight*.2)/pg.offsetHeight*100;apply();
  // 크기: 모서리 손잡이를 끌면 글자 전체가 비율대로 커지고 작아짐 (상자 기울기 방향으로 계산)
  const rz=$('#rz');
  rz.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();rz.setPointerCapture(e.pointerId);
   const W0=eb.offsetWidth,H0=eb.offsetHeight,fs0=st.fs,x0=e.clientX,y0=e.clientY,a=st.rot*Math.PI/180,L0=Math.hypot(W0,H0);
   const ux=(W0*Math.cos(a)-H0*Math.sin(a))/L0,uy=(W0*Math.sin(a)+H0*Math.cos(a))/L0;
-  const mv=ev=>{const d=(ev.clientX-x0)*ux+(ev.clientY-y0)*uy;st.fs=cl(fs0*(L0+d)/L0,2,14);apply()};
+  const mv=ev=>{const d=(ev.clientX-x0)*ux+(ev.clientY-y0)*uy;st.fs=cl(fs0*(L0+d)/L0,0.1,14);apply()};
   const up=()=>{rz.removeEventListener('pointermove',mv);rz.removeEventListener('pointerup',up)};
   rz.addEventListener('pointermove',mv);rz.addEventListener('pointerup',up)});
  document.querySelectorAll('.sw').forEach(s=>s.onclick=()=>{if(mode==='draw')brush.c=s.dataset.c;else st.color=s.dataset.c;apply()});
@@ -226,19 +256,21 @@ async function paper(slug,tid){
  // 저장할 그림 = 그린 부분을 감싸는 상자만큼 잘라낸 것. 상자의 위치·크기가 메시지의 x,y,w가 됨
  const crop=()=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const s of pad.strokes){const m=s.s/2+2;for(let i=0;i<s.p.length;i+=2){x0=Math.min(x0,s.p[i]-m);x1=Math.max(x1,s.p[i]+m);y0=Math.min(y0,s.p[i+1]-m);y1=Math.max(y1,s.p[i+1]+m)}}
-  x0=Math.floor(cl(x0,0,PAD_W));x1=Math.ceil(cl(x1,0,PAD_W));y0=Math.floor(cl(y0,0,PH));y1=Math.ceil(cl(y1,0,PH));
-  const minW=PAD_W*.1;if(x1-x0<minW){x0=Math.floor(cl((x0+x1-minW)/2,0,PAD_W-minW));x1=x0+minW}  // 서버 최소 너비 10%
+  x0=Math.floor(cl(x0,0,PW));x1=Math.ceil(cl(x1,0,PW));y0=Math.floor(cl(y0,0,PH));y1=Math.ceil(cl(y1,0,PH));
+  const minW=Math.max(10,PW*.01);if(x1-x0<minW){x0=Math.floor(cl((x0+x1-minW)/2,0,PW-minW));x1=x0+minW}  // 서버 최소 너비 1%
   if(y0>PH*.999)y0=Math.floor(PH*.999);if(y1-y0<10)y1=y0+10;                                                // 서버 y 최대 99.9%, 높이 최소 10
-  return{x:x0/PAD_W*100,y:y0/PH*100,w:(x1-x0)/PAD_W*100,
+  return{x:x0/PW*100,y:y0/PH*100,w:(x1-x0)/PW*100,
    d:{v:1,w:x1-x0,h:y1-y0,strokes:pad.strokes.map(s=>({c:s.c,s:s.s,p:s.p.map((v,i)=>i%2?v-y0:v-x0)}))}}};
  const padSize=()=>pad.strokes.length?JSON.stringify(crop().d).length:0;
  const refresh=()=>{padEl.innerHTML=pad.strokes.map(strokeSvg).join('');$('#undo').disabled=!past.length;$('#redo').disabled=!future.length;$('#clr').disabled=!pad.strokes.length;
   const kb=padSize()/1024;$('#dsz').textContent=pad.strokes.length?`획 ${pad.strokes.length}개 · ${kb.toFixed(1)}KB / 100KB`:'';
   $('#dsz').style.color=kb*1024>DRAW_MAX?'#c33':''};
  let cur=null,curPath=null,pid=null;
- const toPad=e=>{const r=padEl.getBoundingClientRect();return[Math.round(cl((e.clientX-r.left)/r.width*PAD_W,0,PAD_W)),Math.round(cl((e.clientY-r.top)/r.height*PH,0,PH))]};
- padEl.addEventListener('pointerdown',e=>{if(pid!==null)return;e.preventDefault();pid=e.pointerId;padEl.setPointerCapture(pid);
-  cur={c:brush.c,s:brush.s,p:toPad(e)};padEl.insertAdjacentHTML('beforeend',strokeSvg(cur));curPath=padEl.lastElementChild});
+ const toPad=e=>{const r=padEl.getBoundingClientRect();return[Math.round(cl((e.clientX-r.left)/r.width*PW,0,PW)),Math.round(cl((e.clientY-r.top)/r.height*PH,0,PH))]};
+ // 두 번째 손가락이 닿으면 그리던 획은 버리고 확대·축소로 넘어감
+ const cancelStroke=()=>{if(pid===null)return;pid=null;cur=null;curPath&&curPath.remove();curPath=null};
+ padEl.addEventListener('pointerdown',e=>{if(pid!==null||pinching)return;e.preventDefault();pid=e.pointerId;padEl.setPointerCapture(pid);
+  cur={c:brush.c,s:brush.s*K,p:toPad(e)};padEl.insertAdjacentHTML('beforeend',strokeSvg(cur));curPath=padEl.lastElementChild});
  padEl.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;
   const evs=e.getCoalescedEvents?.()||[];
   for(const ev of evs.length?evs:[e]){
@@ -295,14 +327,14 @@ async function admin(slug){
  <div class="card"><h3>공개 설정</h3><p class="muted">${g.is_public?'공개 그룹: 목록에 노출되고 링크 없이도 찾을 수 있어요.':'링크 전용 그룹: 링크를 아는 사람만 들어올 수 있어요.'}</p>
   <button id="tg">${g.is_public?'링크 전용으로 바꾸기':'공개로 바꾸기'}</button></div>
  <div class="card"><h3>대상 추가</h3><input id="tn" placeholder="이름"><input id="tt" placeholder="소그룹 (선택, 예: 소속·팀)" maxlength="30" list="teamlist"><textarea id="td" placeholder="설명"></textarea>
-  <label class="fl2">종이 크기 <span class="muted">A4 한 장에 보통 15명 안팎이 써요. 나중에 바꿀 수 있어요.</span></label>${pagesSelect('tpg')}
+  <label class="fl2">종이 크기 <span class="muted">사람 수는 대략이에요. 나중에 바꿀 수 있어요.</span></label>${sizeSelect('tpg')}
   <input id="tp" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><button id="ta">추가</button></div>
  <datalist id="teamlist">${teamsOf(data.targets).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
  <h3>대상 관리</h3>`;
  const list=[...data.targets].sort((a,b)=>byName((a.team||'').trim()||'\uffff',(b.team||'').trim()||'\uffff')||byName(a.name,b.name));
  for(const t of list){
   h+=`<div class="card"><div class="t">${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
-  <div style="flex:1"><b>${esc(t.name)}</b>${(t.team||'').trim()?` <span class="badge">${esc(t.team)}</span>`:''}<div class="muted">${[t.description,`A4 ${pagesOf(t)}장`,`메시지 ${t.messages.length}개`].filter(Boolean).map(esc).join(' · ')}</div>
+  <div style="flex:1"><b>${esc(t.name)}</b>${(t.team||'').trim()?` <span class="badge">${esc(t.team)}</span>`:''}<div class="muted">${[t.description,`종이 ${SIZES[sizeOf(t)]}`,`메시지 ${t.messages.length}개`].filter(Boolean).map(esc).join(' · ')}</div>
   <div class="row" style="margin-top:6px"><button class="sub small" data-edit="${t.id}">수정</button><button class="del" data-dt="${t.id}">삭제</button>
   <a href="#/g/${esc(slug)}/t/${t.id}">종이 보기</a></div></div></div>
   <details><summary>메시지 ${t.messages.length}개 (익명, 삭제만 가능)</summary>
@@ -317,7 +349,7 @@ async function admin(slug){
   if(f){if(!PHOTO_TYPES.includes(f.type))return alert('JPG, PNG, WEBP, GIF 사진만 올릴 수 있어요');
    const img=await shrinkPhoto(f);if(img.size>PHOTO_MAX)return alert('사진은 5MB 이하만 올릴 수 있어요');
    const p=`${user.id}/${Date.now()}-${img.name.replace(/[^\w.]/g,'_')}`;const{error}=await sb.storage.from('photos').upload(p,img);if(error)return alert(error.message);photo_url=sb.storage.from('photos').getPublicUrl(p).data.publicUrl}
-  const{error}=await sb.from('targets').insert({group_id:g.id,name,description:$('#td').value,photo_url,...teamField($('#tt').value),...(+$('#tpg').value>1?{pages:+$('#tpg').value}:{})});if(error)return alert(error.message);admin(slug)};
+  const{error}=await sb.from('targets').insert({group_id:g.id,name,description:$('#td').value,photo_url,...teamField($('#tt').value),...(+$('#tpg').value>0?{paper_size:+$('#tpg').value}:{})});if(error)return alert(error.message);admin(slug)};
  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editTarget(data.targets.find(x=>x.id===b.dataset.edit),data.targets,()=>admin(slug)));
  document.querySelectorAll('[data-dt]').forEach(b=>b.onclick=async()=>{if(!confirm('대상과 모든 메시지를 삭제할까요?'))return;
   const t=data.targets.find(x=>x.id===b.dataset.dt);const{error}=await sb.from('targets').delete().eq('id',b.dataset.dt);if(error)return alert(error.message);
@@ -336,13 +368,13 @@ function editTarget(t,all,done){let d=$('#edlg');if(d)d.remove();
   <input id="en" placeholder="이름" value="${esc(t.name)}" maxlength="40"><input id="et" placeholder="소그룹 (비우면 소그룹 없음)" maxlength="30" list="teamlist2" value="${esc(t.team||'')}">
   <datalist id="teamlist2">${teamsOf(all).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   <textarea id="ed" placeholder="설명">${esc(t.description||'')}</textarea>
-  <label class="fl2">종이 크기 <span class="muted">늘려도 이미 쓴 메시지는 제자리에 있어요.</span></label>${pagesSelect('epg',pagesOf(t))}
+  <label class="fl2">종이 크기 <span class="muted">바꿔도 이미 쓴 메시지는 크기 그대로 가운데 기준으로 남아요.</span></label>${sizeSelect('epg',sizeOf(t))}
   <p id="em" class="muted"></p><div class="row end"><button class="sub" value="cancel" formnovalidate>취소</button><button id="es" type="button">저장</button></div></form></dialog>`);
  d=$('#edlg');d.addEventListener('close',()=>d.remove());d.addEventListener('click',e=>{if(e.target===d)d.close()});d.showModal();
  $('#es').onclick=async()=>{const name=$('#en').value.trim();if(!name){$('#em').textContent='이름을 입력하세요';return}
   $('#es').disabled=true;const fail=m=>{$('#es').disabled=false;$('#em').textContent=m};
   const{error}=await sb.from('targets').update({name,description:$('#ed').value,...teamField($('#et').value,t.team)}).eq('id',t.id);if(error)return fail(error.message);
-  const p=+$('#epg').value;if(p!==pagesOf(t)){const r=await sb.rpc('set_target_pages',{p_target:t.id,p_pages:p});if(r.error)return fail(r.error.message)}
+  const p=+$('#epg').value;if(p!==sizeOf(t)){const r=await sb.rpc('set_paper_size',{p_target:t.id,p_size:p});if(r.error)return fail(r.error.message)}
   d.close();done()}}
 // 사진 제한 (migrate3.sql의 버킷 설정과 같게 유지)
 const PHOTO_TYPES=['image/jpeg','image/png','image/webp','image/gif'],PHOTO_MAX=5*1024*1024;
