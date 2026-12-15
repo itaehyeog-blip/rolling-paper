@@ -155,7 +155,8 @@ async function paper(slug,tid){
  <p class="muted hint" id="hint">글을 입력하고 상자의 손잡이로 위치, 크기, 기울기를 조정하세요. 작성자는 표시되지 않아요.</p>
  <div class="row top"><div class="seg tabs"><button class="sub fb on" data-mode="text">글</button><button class="sub fb" data-mode="draw">그림</button></div><button id="send">종이에 붙이기</button></div>
  <div class="row"><b>색</b>${TCOLORS.map(c=>`<span class="sw" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
- <div class="row cpick"><input type="color" id="cc" title="색 고르기" aria-label="색 고르기"><input id="hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="색 코드 (#RRGGBB)" placeholder="#RRGGBB">
+ <div class="hsv" id="hsv"><div class="sv" id="sv"><i id="svk"></i></div><div class="hue" id="hue"><i id="huek"></i></div></div>
+ <div class="row cpick"><button type="button" class="cprev" id="cprev" title="색 고르기" aria-label="색 고르기"></button><input id="hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="색 코드 (#RRGGBB)" placeholder="#RRGGBB">
   <span id="fontrow"><b class="fl">글씨체</b><select id="font" aria-label="글씨체">${Object.keys(FONTS).map(k=>`<option value="${k}" style="font-family:${FONTS[k]}">${FONT_NAMES[k]}</option>`).join('')}</select></span></div>
  <div id="padwrap" hidden>
   <div class="row"><b>굵기</b>${BRUSH.map((b,i)=>`<button class="sub bb" data-b="${b}"><i style="width:${[3,6,10,15][i]}px;height:${[3,6,10,15][i]}px"></i></button>`).join('')}
@@ -163,12 +164,15 @@ async function paper(slug,tid){
   <div id="dsz"></div></div>
  </div></div>`;
  bindCopy(slug);
+ let hsv={h:0,s:0,v:0},hsvColor=null;
+ const drawHsv=c=>{$('#sv').style.background=`linear-gradient(transparent,#000),linear-gradient(90deg,#fff,hsl(${hsv.h} 100% 50%))`;
+  $('#svk').style.cssText=`left:${hsv.s*100}%;top:${(1-hsv.v)*100}%;background:${c}`;$('#huek').style.left=hsv.h/3.6+'%';$('#cprev').style.background=c};
  const pg=$('#paper'),eb=$('#eb'),tx=$('#tx'),padEl=$('#pad');
  // 글 상자는 포토샵의 포인트 텍스트처럼 글자 길이에 맞춰 늘고 줄며, 줄은 엔터로만 바뀜
  const apply=()=>{eb.style.cssText=msgStyle(st)+';width:max-content;white-space:pre';tx.style.minHeight='1.2em';
   const cur=mode==='draw'?brush.c:st.color;
   document.querySelectorAll('.sw').forEach(s=>s.classList.toggle('on',s.dataset.c===cur));
-  $('#cc').value=cur;if(document.activeElement!==$('#hex'))$('#hex').value=cur.toUpperCase();
+  if(cur!==hsvColor){hsv=toHsv(cur,hsv.h);hsvColor=cur}drawHsv(cur);if(document.activeElement!==$('#hex'))$('#hex').value=cur.toUpperCase();
   const fsel=$('#font');fsel.value=st.font;fsel.style.fontFamily=FONTS[st.font];
   document.querySelectorAll('[data-b]').forEach(s=>s.classList.toggle('on',+s.dataset.b===brush.s));
   document.querySelectorAll('[data-mode]').forEach(s=>s.classList.toggle('on',s.dataset.mode===mode))};
@@ -190,7 +194,17 @@ async function paper(slug,tid){
  document.querySelectorAll('.sw').forEach(s=>s.onclick=()=>{if(mode==='draw')brush.c=s.dataset.c;else st.color=s.dataset.c;apply()});
  // 직접 고른 색: 색상 선택 창이나 #RRGGBB 입력 (그림 모드면 붓 색)
  const setColor=c=>{c=c.toLowerCase();if(mode==='draw')brush.c=c;else st.color=c;apply()};
- $('#cc').oninput=e=>setColor(e.target.value);
+ // HSV 박스: 네모에서 채도(가로)·명도(세로), 막대에서 색상
+ const pick=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);
+  const go=ev=>{const r=el.getBoundingClientRect();fn(cl((ev.clientX-r.left)/r.width,0,1),cl((ev.clientY-r.top)/r.height,0,1))};
+  go(e);const up=()=>{el.removeEventListener('pointermove',go);el.removeEventListener('pointerup',up)};
+  el.addEventListener('pointermove',go);el.addEventListener('pointerup',up)});
+ const fromHsv=()=>{hsvColor=hsvHex(hsv);setColor(hsvColor)};
+ pick($('#sv'),(x,y)=>{hsv.s=x;hsv.v=1-y;fromHsv()});
+ pick($('#hue'),x=>{hsv.h=x*360;fromHsv()});
+ // 휴대폰에서는 미리보기 네모를 누르면 HSV 박스가 위로 열림
+ $('#cprev').onclick=()=>$('#hsv').classList.toggle('open');
+ document.onpointerdown=e=>{const h=$('#hsv');if(h&&h.classList.contains('open')&&!e.target.closest('#hsv,#cprev'))h.classList.remove('open')};
  $('#hex').oninput=e=>{let v=e.target.value.trim();if(v&&v[0]!=='#')v='#'+v;if(/^#[0-9a-fA-F]{6}$/.test(v))setColor(v)};
  $('#hex').onblur=()=>apply();
  $('#font').onchange=e=>{st.font=e.target.value;apply()};
@@ -303,6 +317,12 @@ async function admin(slug){
   const path=photoPath(t&&t.photo_url);if(path)await sb.storage.from('photos').remove([path]);admin(slug)});
  document.querySelectorAll('[data-dm]').forEach(b=>b.onclick=async()=>{if(!confirm('이 메시지를 삭제할까요?'))return;await sb.from('messages').delete().eq('id',b.dataset.dm);admin(slug)});
 }
+// 색 변환: #RRGGBB <-> HSV (h 0~360, s·v 0~1). 회색처럼 색상이 없는 색은 원래 h를 유지
+function toHsv(c,h0=0){const n=parseInt(c.slice(1),16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),d=mx-Math.min(r,g,b);
+ let h=h0;if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h=(h*60+360)%360}
+ return{h,s:mx?d/mx:0,v:mx}}
+function hsvHex({h,s,v}){const f=k=>{const x=(k+h/60)%6;return v-v*s*Math.max(0,Math.min(x,4-x,1))};
+ return '#'+[f(5),f(3),f(1)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
 // 사진 제한 (migrate3.sql의 버킷 설정과 같게 유지)
 const PHOTO_TYPES=['image/jpeg','image/png','image/webp','image/gif'],PHOTO_MAX=5*1024*1024;
 // 휴대폰 사진처럼 큰 사진은 긴 변 1280px WEBP로 줄여서 올림 (GIF는 움직임이 사라지지 않게 그대로)
