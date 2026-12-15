@@ -50,7 +50,7 @@ const groupCards=(list,sub)=>`<div class="glist">${list.map(g=>`<a class="card" 
 // 메인: 공개 그룹 목록이 중심. 그룹 만들기는 팝업(openCreate), 내 그룹은 #/my
 async function home(){
  const{data:pub}=await sb.from('groups').select('title,slug,description').eq('is_public',true).order('created_at',{ascending:false}).limit(30);
- app.innerHTML=`<section class="hero"><h1>마음을 모아 전해요</h1><p class="muted">친구·동료에게 익명으로 롤링페이퍼를 남겨 보세요. 메시지는 로그인 없이 쓸 수 있어요.</p>
+ app.innerHTML=`<section class="hero"><img class="hero-img" src="img/hero.webp" alt="롤링페이퍼" width="783" height="576"><h1>마음을 모아 전해요</h1><p class="muted">친구·동료에게 익명으로 롤링페이퍼를 남겨 보세요. 메시지는 로그인 없이 쓸 수 있어요.</p>
  <button id="mk">＋ 새 롤링페이퍼 만들기</button></section>
  <h2>공개 롤링페이퍼</h2>`+(pub?.length?groupCards(pub,g=>g.description||''):'<p class="muted">아직 공개된 롤링페이퍼가 없어요.</p>');
  $('#mk').onclick=openCreate}
@@ -328,15 +328,20 @@ async function admin(slug){
  const data=await loadGroup(slug);if(!data)return;
  if(!data.is_owner){location.hash='#/g/'+slug;return}
  const g=data.group;
- let h=`<div class="topbar"><a href="#/g/${esc(slug)}">← 그룹으로</a>${copyBtnHtml()}</div>
- <div class="card"><h2 style="margin:0">관리 · ${esc(g.title)}</h2></div>
- <div class="card"><h3>공개 설정</h3><p class="muted">${g.is_public?'공개 그룹: 목록에 노출되고 링크 없이도 찾을 수 있어요.':'링크 전용 그룹: 링크를 아는 사람만 들어올 수 있어요.'}</p>
-  <button id="tg">${g.is_public?'링크 전용으로 바꾸기':'공개로 바꾸기'}</button></div>
- <div class="card"><h3>대상 추가</h3><input id="tn" placeholder="이름"><input id="tt" placeholder="소그룹 (선택, 예: 소속·팀)" maxlength="30" list="teamlist"><textarea id="td" placeholder="설명"></textarea>
+ // 그룹 페이지와 같은 틀: 왼쪽 = 대상 추가, 오른쪽 = 대상 목록, 맨 아래 = 공개 설정·그룹 삭제
+ let h=`<div class="bhead"><h2>관리 · ${esc(g.title)}</h2></div>
+ <div class="bwrap"><aside class="bside">
+  <div class="bnav"><a class="back" href="#/g/${esc(slug)}" aria-label="그룹으로">←</a><span class="sp"></span>${copyBtnHtml()}</div>
+  <h3>대상 추가</h3><input id="tn" placeholder="이름"><input id="tt" placeholder="소그룹 (선택, 예: 소속·팀)" maxlength="30" list="teamlist"><textarea id="td" placeholder="설명"></textarea>
   <label class="fl2">종이 크기 <span class="muted">사람 수는 대략이에요. 나중에 바꿀 수 있어요.</span></label>${sizeSelect('tpg')}
-  <input id="tp" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><button id="ta">추가</button></div>
+  <label class="fpick"><input id="tp" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><span class="sub fbtn">사진 선택</span><span class="muted" id="tpn">선택 안 함</span></label>
+  <button id="ta" class="wide">추가</button>
+<section class="aset"><h3>공개 설정</h3><p class="muted">${g.is_public?'공개 그룹: 메인 목록에 보이고 링크 없이도 찾을 수 있어요.':'링크 전용 그룹: 링크를 아는 사람만 들어올 수 있어요.'}</p>
+  <button class="sub" id="tg">${g.is_public?'링크 전용으로 바꾸기':'공개로 바꾸기'}</button></section>
+ <section class="aset danger"><h3>그룹 삭제</h3><p class="muted">그룹과 모든 대상, 메시지, 사진이 지워지고 되돌릴 수 없어요.</p>
+  <button class="del big" id="gdel">그룹 삭제</button></section></aside><div class="amain">
  <datalist id="teamlist">${teamsOf(data.targets).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
- <h3>대상 관리</h3>`;
+ <h3>대상 ${data.targets.length}명</h3><div class="alist">`;
  const list=[...data.targets].sort((a,b)=>byName((a.team||'').trim()||'\uffff',(b.team||'').trim()||'\uffff')||byName(a.name,b.name));
  for(const t of list){
   h+=`<div class="card"><div class="t">${t.photo_url?`<img src="${esc(t.photo_url)}" alt="">`:`<div class="ph">${esc([...t.name][0]||'?')}</div>`}
@@ -347,8 +352,17 @@ async function admin(slug){
   ${t.messages.map(m=>`<div class="mrow"><span>${m.kind==='drawing'?'(그림)':esc(m.content).slice(0,80)}</span><button class="del" data-dm="${m.id}">삭제</button></div>`).join('')||'<p class="muted">메시지가 없어요.</p>'}
   </details></div>`;
  }
- if(!data.targets.length)h+='<p class="muted">아직 대상이 없어요.</p>';
+ h+='</div>';
+ if(!data.targets.length)h+='<p class="muted">아직 대상이 없어요. 왼쪽에서 추가해 주세요.</p>';
+ h+='</div></div>';
  app.innerHTML=h;
+ $('#tp').onchange=()=>{$('#tpn').textContent=$('#tp').files[0]?.name||'선택 안 함'};
+ $('#gdel').onclick=async()=>{const v=prompt(`정말 삭제하려면 그룹 이름을 그대로 입력하세요.\n${g.title}`);if(v===null)return;
+  if(v.trim()!==g.title.trim())return alert('그룹 이름이 달라서 삭제하지 않았어요.');
+  const paths=data.targets.map(t=>photoPath(t.photo_url)).filter(Boolean);
+  const{error}=await sb.from('groups').delete().eq('id',g.id);if(error)return alert(error.message);
+  if(paths.length)await sb.storage.from('photos').remove(paths);
+  location.hash='#/my'};
  bindCopy(slug);
  $('#tg').onclick=async()=>{const{error}=await sb.from('groups').update({is_public:!g.is_public}).eq('id',g.id);if(error)return alert(error.message);admin(slug)};
  $('#ta').onclick=async()=>{const name=$('#tn').value.trim();if(!name)return alert('이름을 입력하세요');let photo_url=null;const f=$('#tp').files[0];
