@@ -135,7 +135,8 @@ dialog::backdrop{background:#0006}dialog h3{margin-top:0}
 .fl2{display:block;font-weight:600;font-size:14px;margin:2px 0 4px}.fl2 .muted{display:block;font-weight:400;font-size:12px}
 .psel{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-field);margin:0 0 12px;background:#fff;color:var(--ink)}
 /* 그룹 페이지 */
-.bside{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-box);padding:16px;margin-bottom:14px}
+body:has(.bwrap){background:#fff}
+.bside{background:var(--surface);padding:0 0 4px;margin-bottom:14px}
 .bhead{margin:0 0 14px}.bhead h2{margin:0 0 4px;word-break:keep-all}
 .bnav{display:flex;align-items:center;gap:8px;margin-bottom:12px}.bnav .sp{flex:1}.bdesc{margin:0;color:var(--muted);line-height:1.5;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .bside input{margin:0}.bside .teams{margin-top:12px}
@@ -148,9 +149,9 @@ dialog::backdrop{background:#0006}dialog h3{margin-top:0}
 .icb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;padding:0;border-radius:50%;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
 
 @media (min-width:960px){
- main:has(.bwrap){max-width:none;margin-top:14px;padding:0 16px}
+ main:has(.bwrap){max-width:1400px;margin-top:20px}
  .bhead{margin-bottom:18px}.bhead h2{font-size:26px}
- .bwrap{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start}
+ .bwrap{display:grid;grid-template-columns:280px 1fr;gap:32px;align-items:start}
  .bside{position:sticky;top:76px;margin:0;min-height:calc(100dvh - 92px);display:flex;flex-direction:column}
  .tgrid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
 }
