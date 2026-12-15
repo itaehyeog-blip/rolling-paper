@@ -222,12 +222,12 @@ async function paper(slug,tid){
   if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}
   else if((k==='z'&&e.shiftKey)||(k==='y'&&!e.shiftKey)){e.preventDefault();redo()}};
  refresh();
- // 기울기: 글 상자 오른쪽 위 손잡이를 돌림. 상자 왼쪽 위 모서리를 중심으로 -20~20도
+ // 기울기: 글 상자 오른쪽 위 손잡이를 돌림. 상자 왼쪽 위 모서리를 중심으로, 각도 제한 없음 (-180~180으로 저장)
  const rt=$('#rt');
  rt.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();rt.setPointerCapture(e.pointerId);
   const r=pg.getBoundingClientRect(),cx=r.left+st.x/100*r.width,cy=r.top+st.y/100*r.height,r0=st.rot;
   const ang=ev=>Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI,a0=ang(e);
-  const mv=ev=>{let d=ang(ev)-a0;d=((d+540)%360)-180;st.rot=Math.round(cl(r0+d,-20,20));apply()};
+  const mv=ev=>{st.rot=Math.round((((r0+ang(ev)-a0)%360)+540)%360-180);apply()};
   const up=()=>{rt.removeEventListener('pointermove',mv);rt.removeEventListener('pointerup',up)};
   rt.addEventListener('pointermove',mv);rt.addEventListener('pointerup',up)});
  rt.addEventListener('dblclick',()=>{st.rot=0;apply()});

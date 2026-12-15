@@ -15,3 +15,22 @@ language sql security definer set search_path=public as $$
    ) order by t.created_at) from targets t where t.group_id=g.id),'[]'::jsonb))
  from groups g where g.slug=p_slug $$;
 grant execute on function get_board(text) to anon, authenticated;
+
+-- 글 기울기 제한 없앰 (-20~20도 -> 한 바퀴 전체). 나머지는 migrate4와 같음
+create or replace function add_paper_message(p_target uuid, p_content text, p_x real, p_y real, p_w real, p_fs real, p_rot real, p_color text, p_font text) returns void
+language plpgsql security definer set search_path=public as $$
+declare v_hash text;
+begin
+  if char_length(trim(coalesce(p_content,'')))=0 then
+    raise exception '내용을 입력하세요.';
+  end if;
+  v_hash := message_guard(p_target);
+  insert into messages(target_id,kind,content,x,y,w,fs,rot,color,font)
+  values(p_target, 'text', left(trim(p_content),500),
+    least(greatest(p_x,0),95), least(greatest(p_y,0),95), least(greatest(p_w,10),100),
+    least(greatest(p_fs,2),14), least(greatest(p_rot,-180),180),
+    case when p_color ~ '^#[0-9a-fA-F]{6}$' then p_color else '#222222' end,
+    case when p_font in ('sans','pen','gaegu') then p_font else 'sans' end);
+  insert into message_rate(ip_hash,target_id) values(v_hash,p_target);
+end $$;
+grant execute on function add_paper_message(uuid,text,real,real,real,real,real,text,text) to anon, authenticated;
